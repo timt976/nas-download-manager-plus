@@ -4,7 +4,7 @@ A browser extension for Synology Download Station and qBittorrent. Open the tool
 
 ## Install
 
-Get the versioned ZIP and SHA-256 checksum from [GitHub Releases](https://github.com/timt976/nas-download-manager-plus/releases). Unzip it and choose **Load unpacked** in Chrome or Edge's developer-mode extensions page. In desktop Firefox, use **Load Temporary Add-on** in `about:debugging` and select the ZIP or the extracted manifest. The inherited minimum versions are Chromium 148 and Firefox 140. Plus has a distinct extension identity, so a separate installation needs its own settings.
+Get the ZIP for your browser and its SHA-256 checksum from [GitHub Releases](https://github.com/timt976/nas-download-manager-plus/releases). Unzip it and choose **Load unpacked** in Chrome or Edge's developer-mode extensions page. In desktop Firefox, use **Load Temporary Add-on** in `about:debugging` and select the ZIP or the extracted manifest. The inherited minimum versions are Chromium 148 and Firefox 140. Plus has a distinct extension identity, so a separate installation needs its own settings.
 
 ## Connect and route downloads
 
@@ -22,7 +22,7 @@ Synology documents Download Station access through the [QuickConnect Web Portal]
 
 ## Development and release
 
-Use the Node major version from `.nvmrc`, then run `npm ci`. Run `npm run lint`, `npm run typecheck`, `npm test -- --runInBand`, and `npm run package`. Load the resulting `dist` directory for a development install. GitHub Actions builds ZIP artifacts on `main` and pull requests. Pushing a tag matching the manifest and package version (for example `v1.0.0`) publishes a GitHub prerelease with a ZIP and checksum after CI passes.
+Use the Node major version from `.nvmrc`, then run `npm ci`. Run `npm run lint`, `npm run typecheck`, `npm test -- --runInBand`, and `npm run package`. Load `dist` in Chromium or `dist-firefox` in Firefox for a development install. GitHub Actions builds ZIP artifacts on `main` and pull requests. Pushing a tag matching the manifest and package version (for example `v1.0.1`) publishes a GitHub prerelease with browser-specific ZIPs and checksums after CI passes.
 
 ### DS918+ live acceptance checklist
 

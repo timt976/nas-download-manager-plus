@@ -36,6 +36,17 @@ export async function saveProfileCredentials(id: string, credentials: ProfileCre
 
 export function validateEndpoint(input: string): string {
   const url = new URL(input.trim());
+  const host = url.hostname.replace(/\.$/, "");
+  if (
+    host === "quickconnect.to" ||
+    host === "quickconnect.cn" ||
+    ((host.endsWith(".quickconnect.to") || host.endsWith(".quickconnect.cn")) &&
+      url.pathname === "/https_first")
+  ) {
+    throw new Error(
+      "This is a QuickConnect browser link. Enter a direct HTTPS DSM address on your LAN or VPN.",
+    );
+  }
   if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
     throw new Error(
       "Enter an HTTPS server address without credentials, query parameters or fragments.",

@@ -38,6 +38,18 @@ test("rejects insecure or credential-bearing endpoints", () => {
   expect(() => validateEndpoint("https://nas.example/?token=test")).toThrow();
 });
 
+test("identifies QuickConnect portal links over HTTP and HTTPS", () => {
+  expect(() => validateEndpoint("http://QuickConnect.to/example")).toThrow(
+    "QuickConnect browser link",
+  );
+  expect(() => validateEndpoint("https://quickconnect.to./example")).toThrow(
+    "QuickConnect browser link",
+  );
+  expect(() => validateEndpoint("https://example.quickconnect.to/https_first")).toThrow(
+    "QuickConnect browser link",
+  );
+});
+
 test("uses the qBittorrent API, refuses redirects and keeps files on removal", async () => {
   const hash = "a".repeat(40);
   const client = new QBittorrentClient("https://nas.example/qbt", "fake-key");

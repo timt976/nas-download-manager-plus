@@ -44,7 +44,9 @@ jobs:
         if: matrix.script == 'package'
         with:
           name: nas-download-manager-plus
-          path: addon.zip
+          path: |
+            addon.zip
+            addon-firefox.zip
           if-no-files-found: error
 
   release:
@@ -63,9 +65,11 @@ jobs:
       - run: |
           node -e 'const version = require("./manifest.json").version; if (process.env.GITHUB_REF_NAME !== "v" + version || require("./package.json").version !== version) process.exit(1)'
           npm run package
-          asset="nas-download-manager-plus-${GITHUB_REF_NAME}.zip"
-          mv addon.zip "$asset"
-          sha256sum "$asset" > "$asset.sha256"
-          gh release create "$GITHUB_REF_NAME" "$asset" "$asset.sha256" --verify-tag --prerelease --title "NAS Download Manager Plus $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
+          chromium="nas-download-manager-plus-${GITHUB_REF_NAME}-chromium.zip"
+          firefox="nas-download-manager-plus-${GITHUB_REF_NAME}-firefox.zip"
+          mv addon.zip "$chromium"
+          mv addon-firefox.zip "$firefox"
+          sha256sum "$chromium" "$firefox" > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" "$chromium" "$firefox" SHA256SUMS.txt --verify-tag --prerelease --title "NAS Download Manager Plus $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
         env:
           GH_TOKEN: ${{ github.token }}
