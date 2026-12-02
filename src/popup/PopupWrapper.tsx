@@ -4,14 +4,20 @@ import { useEffect, useState } from "react";
 import { Login } from "../common/apis/messages";
 import { ProfileServer } from "../common/components/ProfileServer";
 import { useMemoDeep } from "../common/hooks/useMemoDeep";
-import { LEGACY_PROFILE, type Profile, getPreferences } from "../common/profiles";
-import type {
-  BadgeDisplayType,
-  ConnectionSecrets,
-  Settings,
-  TaskSortType,
-  TaskState,
-  VisibleTaskSettings,
+import {
+  LEGACY_PROFILE,
+  type Profile,
+  getPreferences,
+  originalSynologyProfile,
+} from "../common/profiles";
+import {
+  type BadgeDisplayType,
+  type ConnectionSecrets,
+  type Settings,
+  type TaskSortType,
+  type TaskState,
+  type VisibleTaskSettings,
+  getHostUrl,
 } from "../common/state";
 
 import { Popup } from "./Popup";
@@ -25,16 +31,16 @@ interface Props {
 
 export function PopupWrapper(props: Props) {
   const [profiles, setProfiles] = useState<Profile[]>();
-  const [selected, setSelected] = useState<string>();
+  const [hidden, setHidden] = useState<string[]>([]);
 
   useEffect(() => {
     let active = true;
     const refresh = () => {
-      void Promise.all([getPreferences(), browser.storage.local.get("popupProfile")]).then(
+      void Promise.all([getPreferences(), browser.storage.local.get("popupHiddenProfiles")]).then(
         ([preferences, stored]) => {
           if (!active) return;
           setProfiles(preferences.profiles);
-          setSelected(stored.popupProfile);
+          setHidden(Array.isArray(stored.popupHiddenProfiles) ? stored.popupHiddenProfiles : []);
         },
         () => {
           if (active) setProfiles([]);
@@ -59,39 +65,67 @@ export function PopupWrapper(props: Props) {
       </p>
     );
   if (profiles.length === 0) return <OriginalPopup {...props} />;
-  const profile = profiles.find(({ id }) => id === selected) ?? profiles[0];
-  const activeId = selected === LEGACY_PROFILE ? LEGACY_PROFILE : profile.id;
+  const identifiers = props.settings.connection.identifiers;
+  const legacyAddress = identifiers && getHostUrl(identifiers);
+  const legacyUrl = legacyAddress && URL.parse(legacyAddress)?.href.replace(/\/+$/, "");
+  const showOriginal = Boolean(
+    legacyUrl &&
+    identifiers.username &&
+    !profiles.some(
+      (profile) =>
+        profile.provider === "synology" &&
+        profile.url === legacyUrl &&
+        profile.username === identifiers.username,
+    ),
+  );
+  const choices = showOriginal ? [originalSynologyProfile, ...profiles] : profiles;
+  const visible = choices.filter(({ id }) => !hidden.includes(id));
+
+  function toggle(id: string, checked: boolean) {
+    const next = checked ? hidden.filter((value) => value !== id) : [...hidden, id];
+    setHidden(next);
+    void browser.storage.local.set({ popupHiddenProfiles: next }).catch(() => {});
+  }
 
   return (
     <div className="profile-popup">
       <div className="profile-popup-selector">
-        <label>
-          Server
-          <select
-            value={activeId}
-            onChange={(event) => {
-              const id = event.target.value;
-              setSelected(id);
-              void browser.storage.local.set({ popupProfile: id }).catch(() => {});
-            }}
-          >
-            {profiles.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
+        <details>
+          <summary>
+            Servers ({visible.length} of {choices.length})
+          </summary>
+          <fieldset aria-label="Servers to show">
+            {choices.map(({ id, name, provider }) => (
+              <label key={id}>
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(id)}
+                  onChange={(event) => toggle(id, event.target.checked)}
+                />
+                <span>
+                  {name} <small>{provider === "qbittorrent" ? "qBittorrent" : "Synology"}</small>
+                </span>
+              </label>
             ))}
-            <option value={LEGACY_PROFILE}>Original Synology connection</option>
-          </select>
-        </label>
-        {activeId !== LEGACY_PROFILE && (
-          <button onClick={() => void browser.runtime.openOptionsPage()}>Dashboard</button>
-        )}
+          </fieldset>
+        </details>
+        <button onClick={() => void browser.runtime.openOptionsPage()}>Dashboard</button>
       </div>
       <div className="profile-popup-body">
-        {activeId === LEGACY_PROFILE ? (
+        {visible.length === 0 && (
+          <p className="profile-popup-loading">Select a server to show its downloads.</p>
+        )}
+        {visible.length === 1 && visible[0].id === LEGACY_PROFILE ? (
           <OriginalPopup {...props} />
         ) : (
-          <ProfileServer key={profile.id} profile={profile} allowReconnect />
+          visible.map((profile) => (
+            <ProfileServer
+              key={profile.id}
+              profile={profile}
+              allowReconnect={profile.id !== LEGACY_PROFILE}
+              compact={visible.length > 1}
+            />
+          ))
         )}
       </div>
     </div>

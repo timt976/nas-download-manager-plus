@@ -1,1 +1,1 @@
-The toolbar popup now shows saved qBittorrent and Synology profiles. Use the Server selector to switch profiles or open the original Synology connection. Saved profiles can list, add, pause, resume and remove downloads from the popup.
+The toolbar popup now shows Synology and qBittorrent downloads together, grouped by server. Open Servers in the popup to check or uncheck individual servers. The popup remembers your choices, and newly added servers appear by default.

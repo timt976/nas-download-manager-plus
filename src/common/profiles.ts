@@ -53,6 +53,11 @@ export type ProfileSetupResponse =
   | { error: string };
 
 export const LEGACY_PROFILE = "legacy";
+export const originalSynologyProfile = {
+  id: LEGACY_PROFILE,
+  name: "Original Synology connection",
+  provider: "synology",
+} as const;
 
 export async function getPreferences(): Promise<ProfilePreferences> {
   const { plusPreferences } = await browser.storage.local.get("plusPreferences");

@@ -19,10 +19,12 @@ export function ProfileServer({
   profile,
   remove,
   allowReconnect = !!remove,
+  compact = false,
 }: {
   profile: Pick<Profile, "id" | "name" | "provider"> & { username?: string };
   remove?: () => Promise<void>;
   allowReconnect?: boolean;
+  compact?: boolean;
 }) {
   const [tasks, setTasks] = useState<DashboardTask[]>([]);
   const [error, setError] = useState("");
@@ -106,8 +108,25 @@ export function ProfileServer({
     });
   }
 
+  const addForm = (
+    <form onSubmit={add} className="controls">
+      <label className="grow">
+        Download link
+        <input
+          name="link"
+          type="url"
+          required
+          placeholder={
+            profile.provider === "qbittorrent" ? "magnet:… or https://…/file.torrent" : "https://…"
+          }
+        />
+      </label>
+      <button disabled={busy || !loaded}>Add download</button>
+    </form>
+  );
+
   return (
-    <section className="panel">
+    <section className={compact ? "panel profile-panel-compact" : "panel"}>
       <header>
         <div>
           <small>
@@ -148,22 +167,14 @@ export function ProfileServer({
           </form>
         </details>
       )}
-      <form onSubmit={add} className="controls">
-        <label className="grow">
-          Download link
-          <input
-            name="link"
-            type="url"
-            required
-            placeholder={
-              profile.provider === "qbittorrent"
-                ? "magnet:… or https://…/file.torrent"
-                : "https://…"
-            }
-          />
-        </label>
-        <button disabled={busy || !loaded}>Add download</button>
-      </form>
+      {compact ? (
+        <details>
+          <summary>Add download</summary>
+          {addForm}
+        </details>
+      ) : (
+        addForm
+      )}
       {error && (
         <p role="alert" className="error">
           {error}

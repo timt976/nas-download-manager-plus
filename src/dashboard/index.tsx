@@ -4,22 +4,17 @@ import { createRoot } from "react-dom/client";
 
 import { ProfileServer, describe, request } from "../common/components/ProfileServer";
 import {
-  LEGACY_PROFILE,
   type Profile,
   type ProfilePreferences,
   type ProfileSetupRequest,
   type ProfileSetupResponse,
   type VerifiedConnection,
   getPreferences,
+  originalSynologyProfile,
   profileAddress,
 } from "../common/profiles";
 import { PersistentState } from "../common/state";
 
-const legacy = {
-  id: LEGACY_PROFILE,
-  name: "Original Synology connection",
-  provider: "synology",
-} as const;
 const legacyLink =
   document
     .querySelector<HTMLTemplateElement>("#legacy-link")
@@ -307,7 +302,7 @@ function Dashboard() {
               </fieldset>
             </form>
           </section>
-          {legacyExists && <ProfileServer profile={legacy} />}
+          {legacyExists && <ProfileServer profile={originalSynologyProfile} />}
           {preferences.profiles.map((profile) => (
             <ProfileServer
               key={reconnected?.id === profile.id ? reconnected.version : profile.id}
