@@ -1,4 +1,5 @@
 import { stringify } from "query-string";
+
 import { typesafePick } from "../../lang";
 
 export class BadResponseError extends Error {
@@ -97,6 +98,10 @@ async function fetchWithErrorHandling(
     if (e instanceof DOMException && e.name === "AbortError") {
       throw new TimeoutError();
     } else if (e instanceof Error && /networkerror/i.test(e?.message)) {
+      // Firefox
+      throw new NetworkError();
+    } else if (e instanceof TypeError && /failed to fetch/i.test(e?.message)) {
+      // Chrome
       throw new NetworkError();
     } else {
       throw e;
@@ -131,24 +136,24 @@ export async function post<O extends object>(
 ): Promise<RestApiResponse<O>> {
   const formData = new FormData();
 
-  Object.keys(request).forEach((k) => {
+  for (const k of Object.keys(request)) {
     const v = request[k];
     if (k !== "timeout" && k !== "meta" && v !== undefined && !isFormFile(v)) {
       // String() !== new String(). This produces lowercase-s strings, not capital-S Strings.
       formData.append(k, String(v));
     }
-  });
+  }
 
   if (request.sid) {
     formData.append("_sid", request.sid);
   }
 
-  Object.keys(request).forEach((k) => {
+  for (const k of Object.keys(request)) {
     const v = request[k];
     if (k !== "timeout" && k !== "meta" && v !== undefined && isFormFile(v)) {
       formData.append(k, v.content, v.filename);
     }
-  });
+  }
 
   const url = `${baseUrl}/webapi/${cgi}.cgi?${stringify({ _sid: request.sid })}`;
 
@@ -159,7 +164,11 @@ export async function post<O extends object>(
 }
 
 export class ApiBuilder {
-  constructor(private cgiName: string, private apiName: string, private meta: ApiGroupMeta) {}
+  constructor(
+    private cgiName: string,
+    private apiName: string,
+    private meta: ApiGroupMeta,
+  ) {}
 
   makeGet<I extends BaseRequest, O>(
     methodName: string,

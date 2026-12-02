@@ -1,0 +1,43 @@
+<!doctype html>
+
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link
+      rel="stylesheet"
+      type="text/css"
+      href="../../vendor/fontawesome-free-5.0.13/css/fontawesome.min.css"
+    />
+    <link
+      rel="stylesheet"
+      type="text/css"
+      href="../../vendor/fontawesome-free-5.0.13/css/fa-solid.min.css"
+    />
+
+    <style>
+      /* The last few percent of height the filtering shot needs to fit the frame. */
+      html {
+        zoom: 0.95;
+      }
+
+      /* The add-download overlay reserves 400px so the blurred task list behind it has room, and the
+         directory picker stretches to fill whatever is left. The canned list is five entries, so the
+         advanced-add shot comes out mostly empty. !important because the rule it overrides is more
+         specific than this one. */
+      .popup-body.with-foreground {
+        min-height: 280px !important;
+      }
+
+      /* The filter panel plus a task list is taller than the 800px frame, and the heading is the
+         only part of it that costs height without showing a feature. */
+      .display-settings .title {
+        display: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="body"></div>
+    <script type="module" src="./index.tsx"></script>
+  </body>
+</html>

@@ -1,23 +1,20 @@
-import "./index.scss";
+import "./index.css";
 import "../common/init/nonContentContext";
-import * as React from "react";
-import * as ReactDOM from "react-dom";
+import { createRoot } from "react-dom/client";
 
-import { State, Logging, onStoredStateChange, Settings } from "../common/state";
-import { SettingsForm } from "./SettingsForm";
 import { saveLastSevereError } from "../common/errorHandlers";
+import { PersistentState, Settings, reactToPersistentState } from "../common/state";
+
+import { SettingsForm } from "./SettingsForm";
 
 function clearError() {
-  const clearedError: Logging = {
-    lastSevereError: undefined,
-  };
-  browser.storage.local.set<Partial<State>>(clearedError);
+  PersistentState.set({ lastSevereError: undefined });
 }
 
 async function saveSettings(settings: Settings): Promise<boolean> {
   console.log("persisting settings...");
   try {
-    await browser.storage.local.set<Partial<State>>({ settings });
+    await PersistentState.set({ settings });
     console.log("done persisting settings");
     return true;
   } catch (e) {
@@ -26,16 +23,17 @@ async function saveSettings(settings: Settings): Promise<boolean> {
   }
 }
 
-const ELEMENT = document.getElementById("body")!;
+// Created once. Calling createRoot inside the listener would build a fresh root, and so throw away
+// all component state, every time the stored state changed.
+const ROOT = createRoot(document.getElementById("body")!);
 
-onStoredStateChange((state) => {
-  ReactDOM.render(
+reactToPersistentState("settings", "lastSevereError", ({ settings, lastSevereError }) => {
+  ROOT.render(
     <SettingsForm
-      extensionState={state}
+      settings={settings}
       saveSettings={saveSettings}
-      lastSevereError={state.lastSevereError}
+      lastSevereError={lastSevereError}
       clearError={clearError}
     />,
-    ELEMENT,
   );
 });

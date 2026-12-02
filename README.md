@@ -30,15 +30,12 @@ Please note that NAS Download Manager is not an official Synology offering.
 
 ### Officially Supported Browsers
 
-- Firefox ([view listing](https://addons.mozilla.org/en-US/firefox/addon/nas-download-manager/))
-- Chrome ([view listing](https://chrome.google.com/webstore/detail/nas-download-manager/iaijiochiiocodhamehbpmdlobhgghgi))
-
-### Browsers Reported to Work
-
-These browsers are not officially supported and the extension is untested with them, but there are ways to install it.
-
-- Edge (see [how to install from Chrome Web Store](https://support.microsoft.com/en-us/help/4538971/microsoft-edge-add-or-remove-extensions) and use the Chrome link above)
+- Firefox 140 or higher ([view listing](https://addons.mozilla.org/en-US/firefox/addon/nas-download-manager/))
+- Chrome 148 or higher ([view listing](https://chrome.google.com/webstore/detail/nas-download-manager/iaijiochiiocodhamehbpmdlobhgghgi))
+- Edge 148 or higher (see [how to install from Chrome Web Store](https://support.microsoft.com/en-us/help/4538971/microsoft-edge-add-or-remove-extensions) and use the Chrome link above)
 - Opera (using the [Install Chrome Extensions](https://addons.opera.com/en/extensions/details/install-chrome-extensions/) extension to install from the Chrome link above)
+
+Older browsers will not be offered the update, and will stay on the last version that worked for them.
 
 ### Unsupported Browsers
 
@@ -52,11 +49,9 @@ NAS Download Manager needs your login credentials to communicate with your NAS. 
 
 ## Development
 
-Please note that development is not actively supported on Windows. Some of the below commands may fail and require manually invoking an analogous Windows command instead.
-
 ### Prerequisites
 
-Dependencies are managed with [Yarn](https://github.com/yarnpkg/yarn). Install it if you don't already have it.
+The Node version is pinned in `.nvmrc`. Run `nvm use` if you have [nvm](https://github.com/nvm-sh/nvm).
 
 ### Actively Developing the Extension
 
@@ -66,47 +61,48 @@ Please note that while the build tasks will auto-recompile, the browser may not 
 
 1. Install dependencies.
 
-    ```
-    yarn
-    ```
+   ```sh
+   npm install
+   ```
 
 2. Start a build to watch files and auto-recompile code on change.
 
-    ```
-    yarn watch
-    ```
+   ```sh
+   npm run watch
+   ```
 
-3. In your browser, navigate to the extension debugging page and open `manifest.json`.
+3. In a second terminal, launch a browser with the extension already installed.
 
-    **Firefox**: `about:debugging` > This Firefox > Load Temporary Add-on...
+   ```sh
+   npm run browser:firefox # or browser:chrome
+   ```
 
-    **Chrome**: `about:extensions` > Enable "Developer mode" > Load unpacked
+   This uses [web-ext](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/), which opens the browser with the extension loaded and reloads it as files change.
+
+   Each runs with a dedicated directory-local profile created on first use, so the connection settings you enter survive between runs instead of needing to be re-entered every time. Note that this means your NAS password is stored there unencrypted, the same way the browser stores it for the installed extension. Delete the directory to start from a clean slate.
+
+   To load it by hand instead: in Firefox, open `about:debugging` > This Firefox > Load Temporary Add-on... and select `dist/manifest.json`; in Chrome, open `chrome://extensions` > Enable "Developer mode" > Load unpacked > select `dist`.
 
 ### Packing the Extension for Distribution
 
 1. Install dependencies.
 
-    ```
-    yarn
-    ```
+   ```sh
+   npm install
+   ```
 
-2. Build and optimize all assets.
+2. Build the extension, check it against the validation rules addons.mozilla.org applies, and zip it
+   into a file suitable for distribution.
 
-    ```
-    yarn build
-    ```
+   ```sh
+   npm run package
+   ```
 
-3. Zip all assets into a file suitable for distribution.
+3. _(Optional)_ Zip all source code into a file suitable for distribution.
 
-    ```
-    yarn zip
-    ```
-
-4. _(Optional)_ Zip all source code into a file suitable for distribution.
-
-    ```
-    yarn zip-sources
-    ```
+   ```sh
+   npm run zip-sources
+   ```
 
 ### Translating the Extension
 
@@ -118,7 +114,7 @@ In order to add the new language, base your translation file off the English mes
 
 1. Copy `_locales/en/messages.json` into a new file at `_locales/<your language code>/messages.json`.
 2. Edit the `message` field in each item with your translation.
-3. In `src/common/moment.ts`, add a new import line like `import "moment/locale/<your language code>";`.
+3. In `src/common/format.ts`, add your language code to `TRANSLATED_LOCALES` so that relative times ("updated 5 minutes ago") are rendered in it too. A test checks this list against `_locales/`.
 4. Load (or reload) the extension to test it out. You may need to remove the extension entirely and then re-add it for changes to be reflected.
 5. Open a pull request!
 

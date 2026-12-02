@@ -1,5 +1,6 @@
-import type { ConnectionFailure, RestApiFailureResponse } from "./synology";
 import { assertNever } from "../lang";
+
+import type { ConnectionFailure, RestApiFailureResponse } from "./synology";
 
 const DOWNLOADSTATION_TASK_ERRORS: Record<string, string> = {
   400: browser.i18n.getMessage("File_upload_failed"),
@@ -35,6 +36,11 @@ const ERROR_CODES: Record<string, Record<string, string>> = {
     402: browser.i18n.getMessage("Permission_denied"),
     403: browser.i18n.getMessage("Twostep_verification_needed"),
     404: browser.i18n.getMessage("Twostep_verification_failed"),
+    406: browser.i18n.getMessage("Twostep_verification_is_enforced_for_this_account"),
+    407: browser.i18n.getMessage("Blocked_IP_source"),
+    408: browser.i18n.getMessage("Expired_password_cannot_be_changed"),
+    409: browser.i18n.getMessage("Expired_password"),
+    410: browser.i18n.getMessage("Password_must_be_changed"),
   } as Record<string, string>,
   "DownloadStation.Task": DOWNLOADSTATION_TASK_ERRORS,
   "DownloadStation2.Task": DOWNLOADSTATION_TASK_ERRORS,
@@ -91,9 +97,17 @@ export function getErrorForConnectionFailure(failure: ConnectionFailure) {
       return browser.i18n.getMessage(
         "Connection_failed_Likely_cause_wrong_hostnameport_no_internet_connection_or_invalid_certificate",
       );
+    case "missing-host-permission":
+      return browser.i18n.getMessage(
+        "Connection_rejected_You_have_to_grant_permissions_to_access_the_network_in_the_browser_settings",
+      );
     case "timeout":
       return browser.i18n.getMessage(
         "Connection_timed_out_Check_your_hostnameport_settings_and_internet_connection",
+      );
+    case "internal-error":
+      return browser.i18n.getMessage(
+        "An_internal_error_occurred_See_the_browser_console_for_details",
       );
     case "unknown":
       return browser.i18n.getMessage("Connection_failed_for_an_unknown_reason");

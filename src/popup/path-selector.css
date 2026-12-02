@@ -1,0 +1,16 @@
+.path-selector {
+  .no-content {
+    padding: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    .fa {
+      margin-right: 3px;
+    }
+
+    &:not(.intent-error) {
+      color: var(--color-text-very-faded);
+    }
+  }
+}

@@ -1,22 +1,18 @@
 {
   "compilerOptions": {
-    "module": "es2015",
-    "moduleResolution": "node",
-    "target": "es2017",
-    "jsx": "react",
-    "rootDir": ".",
-    "outDir": "../lib",
-    "sourceMap": true,
-    "declaration": true,
-    "experimentalDecorators": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "es2025",
+    "jsx": "react-jsx",
     "forceConsistentCasingInFileNames": true,
-    "noFallthroughCasesInSwitch": true,
-    "noImplicitReturns": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
     "strict": true,
     "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    // The global `browser` namespace comes from an ambient declaration that nothing imports, so it
+    // has to be named here. Automatic @types inclusion does not pick it up for this project.
+    "types": ["firefox-webext-browser"],
+    // The linter recommends this as superior to the consistent-return rule.
+    "noImplicitReturns": true
   },
   "exclude": ["node_modules", "lib"]
 }

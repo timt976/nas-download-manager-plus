@@ -1,34 +1,77 @@
-import "./index.scss";
+import "./index.css";
 import "../common/init/nonContentContext";
-import * as React from "react";
-import * as ReactDOM from "react-dom";
+import { createRoot } from "react-dom/client";
 
-import { onStoredStateChange, Settings, State } from "../common/state";
+import { FetchTasks } from "../common/apis/messages";
+import {
+  PersistentState,
+  SessionState,
+  Settings,
+  reactToPersistentState,
+  reactToSessionState,
+} from "../common/state";
+
 import { FatalError } from "./FatalError";
 import { FatalErrorWrapper } from "./FatalErrorWrapper";
 import { PopupWrapper } from "./PopupWrapper";
-import { PollTasks } from "../common/apis/messages";
 
-const ELEMENT = document.getElementById("body")!;
+const ROOT = createRoot(document.getElementById("body")!, {
+  onUncaughtError: (error) => {
+    ROOT.render(<FatalError error={error} />);
+  },
+});
 
 function updateSettings(settings: Settings) {
-  browser.storage.local.set<Partial<State>>({ settings });
+  return PersistentState.set({ settings });
 }
 
-PollTasks.send();
-setInterval(() => {
-  PollTasks.send();
-}, 10000);
+const POLL_INTERVAL_MS = 3000;
 
-onStoredStateChange((storedState) => {
+// Chained rather than an interval so a slow or unresponsive NAS doesn't stack up overlapping fetches.
+async function pollTasks() {
   try {
-    ReactDOM.render(
-      <FatalErrorWrapper state={storedState}>
-        <PopupWrapper state={storedState} updateSettings={updateSettings} />
-      </FatalErrorWrapper>,
-      ELEMENT,
-    );
+    await FetchTasks.send();
   } catch (e) {
-    ReactDOM.render(<FatalError error={e} />, ELEMENT);
+    console.error("error while polling for tasks", e);
   }
+  setTimeout(pollTasks, POLL_INTERVAL_MS);
+}
+
+pollTasks();
+
+reactToPersistentState("settings", "lastSevereError", async ({ settings, lastSevereError }) => {
+  const sessionState = await SessionState.get();
+
+  ROOT.render(
+    <FatalErrorWrapper settings={settings} lastSevereError={lastSevereError}>
+      <PopupWrapper settings={settings} updateSettings={updateSettings} tasks={sessionState} />
+    </FatalErrorWrapper>,
+  );
 });
+
+reactToSessionState(
+  "tasks",
+  "taskFetchFailureReason",
+  "tasksLastCompletedFetchTimestamp",
+  "tasksLastInitiatedFetchTimestamp",
+  async (tasks) => {
+    const persistentState = await PersistentState.get();
+
+    if (persistentState == null) {
+      ROOT.render(<FatalError error="migration did not complete before popup was rendered" />);
+    } else {
+      ROOT.render(
+        <FatalErrorWrapper
+          settings={persistentState.settings}
+          lastSevereError={persistentState.lastSevereError}
+        >
+          <PopupWrapper
+            settings={persistentState.settings}
+            updateSettings={updateSettings}
+            tasks={tasks}
+          />
+        </FatalErrorWrapper>,
+      );
+    }
+  },
+);

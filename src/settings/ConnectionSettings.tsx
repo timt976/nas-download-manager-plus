@@ -1,179 +1,197 @@
-import "./connection-settings.scss";
+import "./connection-settings.css";
 
-import * as React from "react";
-import { default as uniqueId } from "lodash/uniqueId";
+import { useId, useState } from "react";
 
-import type { ConnectionSettings as ConnectionSettingsObject } from "../common/state";
 import { ClientRequestResult } from "../common/apis/synology";
-import { SettingsList } from "../common/components/SettingsList";
+import { testConnection } from "../common/apis/testConnection";
 import { disabledPropAndClassName, kludgeRefSetClassname } from "../common/classnameUtil";
-import type { Overwrite } from "../common/types";
-import { assert } from "../common/lang";
-import { testConnection } from "../common/apis/connection";
 import { LoginStatus, Status } from "../common/components/LoginStatus";
+import { SettingsList } from "../common/components/SettingsList";
+import {
+  ConnectionIdentifiers,
+  ConnectionSecrets,
+  ConnectionSettings as ConnectionSettingsObject,
+  PROTOCOLS,
+  Protocol,
+} from "../common/state";
+import type { Overwrite } from "../common/types";
 
-type ConnectionSettingsWithMandatoryPassword = Overwrite<
+type ConnectionSettingsWithSecrets = Overwrite<
   ConnectionSettingsObject,
-  { password: string }
+  { secrets: ConnectionSecrets }
 >;
 
 interface Props {
   connectionSettings: ConnectionSettingsObject;
-  saveConnectionSettings: (settings: ConnectionSettingsWithMandatoryPassword) => void;
+  saveConnectionSettings: (settings: ConnectionSettingsWithSecrets) => void;
 }
 
-interface State {
-  changedSettings: Partial<ConnectionSettingsWithMandatoryPassword>;
-  loginStatus: Status;
-}
+export function ConnectionSettings(props: Props) {
+  const [identifiers, setIdentifiers] = useState(props.connectionSettings.identifiers);
+  const [password, setPassword] = useState(props.connectionSettings.secrets?.password ?? "");
+  const [rememberSecrets, setRememberSecrets] = useState(props.connectionSettings.rememberSecrets);
+  const [loginStatus, setLoginStatus] = useState<Status>("none");
+  const [otpCode, setOtpCode] = useState("");
+  const checkboxId = useId();
 
-export class ConnectionSettings extends React.PureComponent<Props, State> {
-  state: State = {
-    changedSettings: {},
-    loginStatus: "none",
-  };
+  const canEditFields = loginStatus !== "in-progress";
 
-  render() {
-    const canEditFields = this.state.loginStatus !== "in-progress";
-    const checkboxId = uniqueId("checkbox-id-");
-    const mergedSettings = this.getMergedSettings();
-
-    return (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          assert(mergedSettings.password != null);
-          this.testConnectionAndSave(mergedSettings as ConnectionSettingsWithMandatoryPassword);
-        }}
-        className="connection-settings"
-      >
-        <SettingsList>
-          <li className="label-and-input host-settings">
-            <span className="label">{browser.i18n.getMessage("Host")}</span>
-            <div className="input">
-              <span>https://</span>
-              <input
-                type="text"
-                {...disabledPropAndClassName(!canEditFields)}
-                placeholder={browser.i18n.getMessage("hostname_or_IP_address")}
-                value={mergedSettings.hostname}
-                onChange={(e) => {
-                  this.setSetting("hostname", e.currentTarget.value.trim());
-                }}
-                ref={kludgeRefSetClassname("host-setting")}
-              />
-              <span>:</span>
-              <input
-                {...disabledPropAndClassName(!canEditFields)}
-                type="number"
-                value={mergedSettings.port === 0 ? "" : mergedSettings.port}
-                onChange={(e) => {
-                  const port = +(e.currentTarget.value.replace(/[^0-9]/g, "") || 0);
-                  this.setSetting("port", port);
-                }}
-                ref={kludgeRefSetClassname("port-setting")}
-              />
-            </div>
-          </li>
-
-          <li className="label-and-input">
-            <span className="label">{browser.i18n.getMessage("Username")}</span>
-            <div className="input">
-              <input
-                type="text"
-                {...disabledPropAndClassName(!canEditFields)}
-                value={mergedSettings.username}
-                onChange={(e) => {
-                  this.setSetting("username", e.currentTarget.value);
-                }}
-              />
-            </div>
-          </li>
-
-          <li className="label-and-input">
-            <span className="label">{browser.i18n.getMessage("Password")}</span>
-            <div className="input">
-              <input
-                type="password"
-                {...disabledPropAndClassName(!canEditFields)}
-                value={mergedSettings.password ?? ""}
-                onChange={(e) => {
-                  this.setSetting("password", e.currentTarget.value);
-                }}
-              />
-            </div>
-          </li>
-
-          <li className="label-and-input remember-me">
-            <input
-              type="checkbox"
-              {...disabledPropAndClassName(!canEditFields)}
-              id={checkboxId}
-              checked={mergedSettings.rememberPassword}
-              onChange={() => {
-                this.setSetting("rememberPassword", !mergedSettings.rememberPassword);
-              }}
-            />
-            <label htmlFor={checkboxId}>{browser.i18n.getMessage("Remember_Password")}</label>
-          </li>
-
-          <li>
-            <LoginStatus status={this.state.loginStatus} />
-            <button
-              type="submit"
-              {...disabledPropAndClassName(
-                !canEditFields ||
-                  !mergedSettings.hostname ||
-                  !mergedSettings.port ||
-                  !mergedSettings.username ||
-                  !mergedSettings.password ||
-                  this.state.loginStatus === "in-progress" ||
-                  (this.state.loginStatus !== "none" &&
-                    !ClientRequestResult.isConnectionFailure(this.state.loginStatus) &&
-                    this.state.loginStatus.success),
-              )}
-            >
-              {browser.i18n.getMessage("Login")}
-            </button>
-          </li>
-        </SettingsList>
-      </form>
-    );
-  }
-
-  private getMergedSettings() {
-    return {
-      ...this.props.connectionSettings,
-      ...this.state.changedSettings,
-    };
-  }
-
-  private setSetting<K extends keyof ConnectionSettingsWithMandatoryPassword>(
+  function setIdentifier<K extends keyof ConnectionIdentifiers>(
     key: K,
-    value: ConnectionSettingsWithMandatoryPassword[K],
+    value: ConnectionIdentifiers[K],
   ) {
-    this.setState({
-      loginStatus: "none",
-      changedSettings: {
-        ...this.state.changedSettings,
-        [key]: value,
-      },
-    });
+    setLoginStatus("none");
+    setIdentifiers((identifiers) => ({ ...identifiers, [key]: value }));
   }
 
-  private testConnectionAndSave = async (settings: ConnectionSettingsWithMandatoryPassword) => {
-    this.setState({
-      loginStatus: "in-progress",
-    });
+  async function testConnectionAndSave() {
+    setLoginStatus("in-progress");
 
-    const result = await testConnection(settings);
+    const result = await testConnection(identifiers, password, otpCode || undefined);
 
-    this.setState({
-      loginStatus: result,
-    });
+    setLoginStatus(result);
 
     if (!ClientRequestResult.isConnectionFailure(result) && result.success) {
-      this.props.saveConnectionSettings(settings);
+      props.saveConnectionSettings({
+        identifiers,
+        secrets: { password, deviceToken: result.data.did },
+        rememberSecrets,
+      });
+      setOtpCode("");
     }
-  };
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        testConnectionAndSave();
+      }}
+      className="connection-settings"
+    >
+      <SettingsList>
+        <li className="label-and-input host-settings">
+          <span className="label">{browser.i18n.getMessage("Host")}</span>
+          <div className="input">
+            <select
+              {...disabledPropAndClassName(!canEditFields)}
+              value={identifiers.protocol}
+              onChange={(e) => {
+                setIdentifier("protocol", e.currentTarget.value as Protocol);
+              }}
+              ref={kludgeRefSetClassname("protocol-setting")}
+            >
+              {PROTOCOLS.map((protocol) => (
+                <option key={protocol} value={protocol}>
+                  {protocol}
+                </option>
+              ))}
+            </select>
+            <span>://</span>
+            <input
+              type="text"
+              {...disabledPropAndClassName(!canEditFields)}
+              placeholder={browser.i18n.getMessage("hostname_or_IP_address")}
+              value={identifiers.hostname}
+              onChange={(e) => {
+                setIdentifier("hostname", e.currentTarget.value.trim());
+              }}
+              ref={kludgeRefSetClassname("host-setting")}
+            />
+            <span>:</span>
+            <input
+              {...disabledPropAndClassName(!canEditFields)}
+              type="number"
+              value={identifiers.port === 0 ? "" : identifiers.port}
+              onChange={(e) => {
+                const port = +(e.currentTarget.value.replace(/[^0-9]/g, "") || 0);
+                setIdentifier("port", port);
+              }}
+              ref={kludgeRefSetClassname("port-setting")}
+            />
+          </div>
+        </li>
+
+        <li className="label-and-input">
+          <span className="label">{browser.i18n.getMessage("Username")}</span>
+          <div className="input">
+            <input
+              type="text"
+              {...disabledPropAndClassName(!canEditFields)}
+              value={identifiers.username}
+              onChange={(e) => {
+                setIdentifier("username", e.currentTarget.value);
+              }}
+            />
+          </div>
+        </li>
+
+        <li className="label-and-input">
+          <span className="label">{browser.i18n.getMessage("Password")}</span>
+          <div className="input">
+            <input
+              type="password"
+              {...disabledPropAndClassName(!canEditFields)}
+              value={password}
+              onChange={(e) => {
+                setLoginStatus("none");
+                setPassword(e.currentTarget.value);
+              }}
+            />
+          </div>
+        </li>
+
+        <li className="label-and-input">
+          <span className="label">{browser.i18n.getMessage("2FA_code")}</span>
+          <div className="input">
+            <input
+              type="text"
+              autoComplete="one-time-code"
+              {...disabledPropAndClassName(!canEditFields)}
+              placeholder={browser.i18n.getMessage("only_if_required")}
+              value={otpCode}
+              onChange={(e) => {
+                setLoginStatus("none");
+                setOtpCode(e.currentTarget.value.trim());
+              }}
+            />
+          </div>
+        </li>
+
+        <li className="label-and-input remember-me">
+          <input
+            type="checkbox"
+            {...disabledPropAndClassName(!canEditFields)}
+            id={checkboxId}
+            checked={rememberSecrets}
+            onChange={() => {
+              setLoginStatus("none");
+              setRememberSecrets(!rememberSecrets);
+            }}
+          />
+          <label htmlFor={checkboxId}>{browser.i18n.getMessage("Remember_Password")}</label>
+        </li>
+
+        <li>
+          <LoginStatus status={loginStatus} />
+          <button
+            type="submit"
+            {...disabledPropAndClassName(
+              !canEditFields ||
+                !identifiers.protocol ||
+                !identifiers.hostname ||
+                !identifiers.port ||
+                !identifiers.username ||
+                !password ||
+                (loginStatus !== "none" &&
+                  !ClientRequestResult.isConnectionFailure(loginStatus) &&
+                  loginStatus.success),
+            )}
+          >
+            {browser.i18n.getMessage("Login")}
+          </button>
+        </li>
+      </SettingsList>
+    </form>
+  );
 }

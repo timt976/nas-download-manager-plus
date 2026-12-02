@@ -1,68 +1,56 @@
-import * as React from "react";
-import { default as isEqual } from "lodash/isEqual";
+import { Login } from "../common/apis/messages";
+import { useMemoDeep } from "../common/hooks/useMemoDeep";
 import type {
-  Settings,
-  VisibleTaskSettings,
-  TaskSortType,
-  State as ExtensionState,
   BadgeDisplayType,
+  ConnectionSecrets,
+  Settings,
+  TaskSortType,
+  TaskState,
+  VisibleTaskSettings,
 } from "../common/state";
+
 import { Popup } from "./Popup";
-import { getClient, PopupClient } from "./popupClient";
+import { getClient } from "./popupClient";
 
 interface Props {
-  state: ExtensionState;
-  updateSettings: (settings: Settings) => void;
+  settings: Settings;
+  tasks: TaskState;
+  updateSettings: (settings: Settings) => Promise<void>;
 }
 
-interface State {
-  client: PopupClient | undefined;
-}
+export function PopupWrapper(props: Props) {
+  const connection = props.settings.connection;
+  const client = useMemoDeep(() => getClient(connection), [connection]);
 
-export class PopupWrapper extends React.PureComponent<Props> {
-  state: State = {
-    client: getClient(this.props.state.settings.connection),
-  };
-
-  render() {
-    return (
-      <Popup
-        tasks={this.props.state.tasks}
-        taskFetchFailureReason={this.props.state.taskFetchFailureReason}
-        tasksLastInitiatedFetchTimestamp={this.props.state.tasksLastInitiatedFetchTimestamp}
-        tasksLastCompletedFetchTimestamp={this.props.state.tasksLastCompletedFetchTimestamp}
-        visibleTasks={this.props.state.settings.visibleTasks}
-        changeVisibleTasks={this.changeVisibleTasks}
-        taskSort={this.props.state.settings.taskSortType}
-        changeTaskSort={this.changeSortType}
-        badgeDisplay={this.props.state.settings.badgeDisplayType}
-        changeBadgeDisplay={this.changeBadgeDisplay}
-        showInactiveTasks={this.props.state.settings.showInactiveTasks}
-        changeShowInactiveTasks={this.changeShowInactiveTasks}
-        client={this.state.client}
-      />
-    );
-  }
-
-  private changeVisibleTasks = (visibleTasks: VisibleTaskSettings) => {
-    this.props.updateSettings({ ...this.props.state.settings, visibleTasks });
-  };
-
-  private changeSortType = (taskSortType: TaskSortType) => {
-    this.props.updateSettings({ ...this.props.state.settings, taskSortType });
-  };
-
-  private changeBadgeDisplay = (badgeDisplayType: BadgeDisplayType) => {
-    this.props.updateSettings({ ...this.props.state.settings, badgeDisplayType });
-  };
-
-  private changeShowInactiveTasks = (showInactiveTasks: boolean) => {
-    this.props.updateSettings({ ...this.props.state.settings, showInactiveTasks });
-  };
-
-  UNSAFE_componentWillReceiveProps(nextProps: Props) {
-    if (!isEqual(this.props.state.settings.connection, nextProps.state.settings.connection)) {
-      this.setState({ client: getClient(nextProps.state.settings.connection) });
-    }
-  }
+  return (
+    <Popup
+      tasks={props.tasks.tasks ?? []}
+      taskFetchFailureReason={props.tasks.taskFetchFailureReason}
+      tasksLastInitiatedFetchTimestamp={props.tasks.tasksLastInitiatedFetchTimestamp}
+      tasksLastCompletedFetchTimestamp={props.tasks.tasksLastCompletedFetchTimestamp}
+      visibleTasks={props.settings.visibleTasks}
+      changeVisibleTasks={(visibleTasks: VisibleTaskSettings) => {
+        props.updateSettings({ ...props.settings, visibleTasks });
+      }}
+      taskSort={props.settings.taskSortType}
+      changeTaskSort={(taskSortType: TaskSortType) => {
+        props.updateSettings({ ...props.settings, taskSortType });
+      }}
+      badgeDisplay={props.settings.badgeDisplayType}
+      changeBadgeDisplay={(badgeDisplayType: BadgeDisplayType) => {
+        props.updateSettings({ ...props.settings, badgeDisplayType });
+      }}
+      showInactiveTasks={props.settings.showInactiveTasks}
+      changeShowInactiveTasks={(showInactiveTasks: boolean) => {
+        props.updateSettings({ ...props.settings, showInactiveTasks });
+      }}
+      logIn={async (secrets: ConnectionSecrets) => {
+        if (connection.rememberSecrets) {
+          await props.updateSettings({ ...props.settings, connection: { ...connection, secrets } });
+        }
+        await Login.send(secrets);
+      }}
+      client={client}
+    />
+  );
 }

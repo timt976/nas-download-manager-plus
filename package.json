@@ -1,51 +1,73 @@
 {
-  "name": "nas-download-manager-v3",
+  "name": "nas-download-manager",
   "version": "0.0.0",
   "description": "An open source browser extension for adding/managing download tasks to your Synology DiskStation.",
   "scripts": {
-    "test": "TS_NODE_PROJECT=test/tsconfig-test.json mocha --require ts-node/register 'test/**/*.{ts,tsx}'",
-    "lint": "prettier --check src/**/* && tsc -p src --noemit",
-    "watch": "parcel watch --no-hmr src/content/index.ts src/background/index.ts src/settings/index.tsx src/popup/index.tsx",
-    "build": "rm -rf dist && parcel build src/content/index.ts src/background/index.ts src/settings/index.tsx src/popup/index.tsx --no-source-maps",
-    "zip": "rm -rf addon.zip && zip -r addon.zip dist html icons vendor _locales manifest.json -x '**/*.map' -x '**/.DS_Store'",
-    "zip-sources": "rm -rf sources.zip && zip -r sources.zip . -x '*.zip' -x 'dist/*' -x 'node_modules/*' -x '**/.DS_Store' -x '.git/*' -x '.cache/*' -x '.vscode/*' -x '.github/*' -x '.circleci/*'"
+    "test": "jest",
+    "lint": "prettier --check . && eslint .",
+    "typecheck": "tsc -p src --noemit && tsc -p test --noemit && tsc -p screenshots --noemit",
+    "check:dist": "web-ext lint --source-dir dist",
+    "browser:firefox": "web-ext run --source-dir dist --target firefox-desktop --firefox-profile ./.firefox-profile --profile-create-if-missing --keep-profile-changes --devtools --url about:debugging#/runtime/this-firefox",
+    "browser:chrome": "web-ext run --source-dir dist --target chromium --chromium-profile ./.chrome-profile --profile-create-if-missing --url chrome://extensions",
+    "watch": "parcel watch manifest.json --no-hmr",
+    "dist": "rm -rf dist && parcel build manifest.json --no-source-maps",
+    "package": "npm run dist && npm run check:dist && npm run zip",
+    "zip": "rm -f addon.zip && cd dist && zip -qr ../addon.zip . -x '**/*.map' -x '**/.DS_Store'",
+    "zip-sources": "rm -f sources.zip && git archive --format=zip -o sources.zip HEAD -- ':!screenshots/mock'",
+    "mock:dist": "rm -rf .mock-dist && parcel build screenshots/mock/manifest.json --dist-dir .mock-dist --no-source-maps && rm -rf .mock-dist/up_ && cp -R _locales .mock-dist/_locales",
+    "mock:firefox": "npm run mock:dist && web-ext run --source-dir .mock-dist --target firefox-desktop --firefox-profile ./screenshots/firefox-profile --pref toolkit.legacyUserProfileCustomizations.stylesheets=true --pref browser.tabs.splitView.enabled=false --pref privacy.userContext.enabled=false --pref browser.ml.linkPreview.enabled=false --pref privacy.query_stripping.strip_on_share.enabled=false --pref browser.translations.select.enable=false --pref devtools.inspector.enabled=false",
+    "mock:chrome": "npm run mock:dist && web-ext run --source-dir .mock-dist --target chromium --args=\"--disable-features=SideBySide\""
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/glromeo/nas-download-manager.git"
+    "url": "git+https://github.com/seansfkelley/nas-download-manager.git"
   },
   "license": "MIT",
+  "@parcel/bundler-default": {
+    "maxParallelRequests": 1
+  },
+  "staticFiles": {
+    "staticPath": "icons",
+    "staticOutPath": "icons"
+  },
   "browserslist": [
-    "since 2021-06"
+    "last 2 Firefox versions",
+    "Firefox ESR",
+    "last 2 Chrome versions"
   ],
   "devDependencies": {
-    "@types/chai": "^4.0.4",
+    "@eslint/js": "^10.0.1",
+    "@parcel/config-webextension": "^2.16.4",
+    "@types/firefox-webext-browser": "^143.0.0",
     "@types/glob": "^5.0.33",
-    "@types/lodash": "^4.14.141",
-    "@types/mocha": "^2.2.44",
-    "@types/node": "^14.14.41",
-    "@types/react": "^17.0.34",
-    "@types/react-dom": "^17.0.0",
-    "@types/firefox-webext-browser": "^120.0.4",
-    "chai": "^4.1.2",
+    "@types/jest": "^30.0.0",
+    "@types/lodash": "^4.17.25",
+    "@types/node": "^26.1.2",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "eslint": "^10.8.1",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-import-x": "^4.17.1",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "glob": "^7.1.2",
-    "mocha": "^4.0.1",
-    "parcel-bundler": "^1.12.4",
-    "prettier": "^2.2.1",
-    "sass": "^1.22.10",
+    "globals": "^17.9.0",
+    "jest": "^30.4.2",
+    "jest-extended": "^6.0.0",
+    "parcel": "^2.16.4",
+    "parcel-reporter-static-files-copy": "1.5.3",
+    "prettier": "^3.9.6",
     "semver": "^7.3.4",
-    "ts-node": "^9.1.1",
-    "typescript": "^5.2.2"
+    "ts-jest": "^29.4.12",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.66.0",
+    "web-ext": "^10.6.0"
   },
   "dependencies": {
     "classnames": "^2.3.1",
     "lodash": "^4.17.21",
-    "moment": "^2.18.1",
-    "query-string": "^6.8.2",
-    "react": "^17.0.2",
-    "react-dom": "^17.0.2",
-    "react-textarea-autosize": "^8.3.2",
-    "webextension-polyfill": "^0.7.0"
-  },
-  "packageManager": "yarn@1.22.19"
+    "query-string": "^7.1.3",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-textarea-autosize": "^8.5.9"
+  }
 }

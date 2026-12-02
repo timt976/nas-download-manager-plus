@@ -1,11 +1,10 @@
-import "./footer.scss";
-import * as React from "react";
+import "./footer.css";
 import classNames from "classnames";
-import { moment } from "../common/moment";
-import type { CachedTasks } from "../common/state";
-import { formatMetric1024 } from "../common/format";
 
-export interface Props extends CachedTasks {}
+import { formatMetric1024, formatRelativeTime } from "../common/format";
+import type { TaskState } from "../common/state";
+
+export interface Props extends TaskState {}
 
 export function Footer(props: Props) {
   if (
@@ -15,14 +14,10 @@ export function Footer(props: Props) {
     return null;
   }
 
-  const totalDownloadSpeed = props.tasks.reduce(
-    (acc, t) => acc + t.additional!.transfer!.speed_download,
-    0,
-  );
-  const totalUploadSpeed = props.tasks.reduce(
-    (acc, t) => acc + t.additional!.transfer!.speed_upload,
-    0,
-  );
+  const totalDownloadSpeed =
+    props.tasks?.reduce((acc, t) => acc + t.additional!.transfer!.speed_download, 0) ?? 0;
+  const totalUploadSpeed =
+    props.tasks?.reduce((acc, t) => acc + t.additional!.transfer!.speed_upload, 0) ?? 0;
 
   let tooltip: string;
   let text: string | undefined = undefined;
@@ -39,7 +34,7 @@ export function Footer(props: Props) {
     icon = "fa-info-circle";
   } else {
     tooltip = browser.i18n.getMessage("Updated_ZtimeZ", [
-      moment(props.tasksLastCompletedFetchTimestamp).fromNow(),
+      formatRelativeTime(props.tasksLastCompletedFetchTimestamp),
     ]);
     icon = "fa-check";
   }

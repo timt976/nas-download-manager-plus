@@ -1,37 +1,33 @@
-import type { ConnectionSettings, State } from "./migrations/latest";
-import { migrateState } from "./migrations/update";
 import { typesafeMapValues } from "../lang";
+
+import { type ConnectionIdentifiers, Settings } from "./migrations/latest";
 
 export * from "./constants";
 export * from "./listen";
+export * from "./SessionState";
+export * from "./PersistentState";
 export * from "./migrations/latest";
 
-export function getHostUrl(settings: ConnectionSettings) {
-  if (settings.hostname && settings.port) {
-    return `https://${settings.hostname}:${settings.port}`;
+export function getHostUrl({ protocol, hostname, port }: ConnectionIdentifiers) {
+  if (protocol && hostname && port) {
+    return `${protocol}://${hostname}:${port}`;
   } else {
     return undefined;
   }
 }
 
-export async function maybeMigrateState() {
-  const updated = migrateState(await browser.storage.local.get<any>(null));
-  await browser.storage.local.clear();
-  return browser.storage.local.set<State>(updated);
-}
-
-export function redactState(state: State): object {
-  const sanitizedConnection: Record<keyof ConnectionSettings, boolean> = {
-    ...typesafeMapValues(state.settings.connection, Boolean),
-  };
+export function redactSettings(settings: Settings): object {
+  const { identifiers, secrets, rememberSecrets } = settings.connection;
 
   return {
-    ...state,
-    settings: {
-      ...state.settings,
-      connection: sanitizedConnection,
+    ...settings,
+    connection: {
+      identifiers: {
+        ...typesafeMapValues(identifiers, Boolean),
+        protocol: identifiers.protocol,
+      },
+      secrets: secrets && typesafeMapValues(secrets, Boolean),
+      rememberSecrets,
     },
-    lastSevereError: state.lastSevereError ? "(omitted for brevity)" : undefined,
-    tasks: state.tasks.length,
   };
 }

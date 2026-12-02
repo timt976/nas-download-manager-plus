@@ -1,15 +1,17 @@
-import "./task-filter-settings-form.scss";
+import "./task-filter-settings-form.css";
 
-import * as React from "react";
+import type { ChangeEvent } from "react";
+
+import { recordKeys } from "../lang";
 import {
-  VisibleTaskSettings,
-  TaskSortType,
-  ORDERED_TASK_SORT_TYPE_NAMES,
-  ORDERED_VISIBLE_TASK_TYPE_NAMES,
   BadgeDisplayType,
   ORDERED_BADGE_DISPLAY_TYPE_NAMES,
+  ORDERED_TASK_SORT_TYPE_NAMES,
+  ORDERED_VISIBLE_TASK_TYPE_NAMES,
+  TaskSortType,
+  VisibleTaskSettings,
 } from "../state";
-import { recordKeys } from "../lang";
+
 import { SettingsList } from "./SettingsList";
 import { SettingsListCheckbox } from "./SettingsListCheckbox";
 
@@ -43,7 +45,7 @@ export function TaskFilterSettingsForm(props: Props) {
         <span className="label">{browser.i18n.getMessage("Order_tasks_by")}</span>
         <select
           value={props.taskSortType}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => {
             props.updateTaskSortType(e.currentTarget.value as TaskSortType);
           }}
         >
@@ -58,7 +60,7 @@ export function TaskFilterSettingsForm(props: Props) {
         <span className="label">{browser.i18n.getMessage("Badge_shows")}</span>
         <select
           value={props.badgeDisplayType}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => {
             props.updateBadgeDisplayType(e.currentTarget.value as BadgeDisplayType);
           }}
         >

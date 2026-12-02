@@ -2,7 +2,12 @@
 node_modules/
 *.log
 dist/
+.mock-dist/
 addon.zip
 sources.zip
 .cache
 .vscode
+.parcel-cache
+.firefox-profile/
+.chrome-profile/
+.claude/

@@ -1,12 +1,14 @@
-export {
+export type {
+  Protocol,
   VisibleTaskSettings,
   TaskSortType,
-  CachedTasks,
   NotificationSettings,
   Settings,
-  State,
   ConnectionSettings,
+  ConnectionIdentifiers,
+  ConnectionSecrets,
   Logging,
   StateVersion,
   BadgeDisplayType,
-} from "./7";
+  State,
+} from "./11";

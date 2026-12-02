@@ -1,4 +1,6 @@
+import type { ConnectionSecrets } from "../state";
 import type { DiscriminateUnion, OmitStrict } from "../types";
+
 import type { DownloadStationInfoConfig } from "./synology/DownloadStation/Info";
 
 export interface SuccessMessageResponse<T> {
@@ -35,8 +37,8 @@ export interface AddTaskOptions {
   unzipPassword?: string;
 }
 
-export interface PollTasks {
-  type: "poll-tasks";
+export interface FetchTasks {
+  type: "fetch-tasks";
 }
 
 export interface PauseTask {
@@ -68,30 +70,30 @@ export interface Directory {
   path: string;
 }
 
-export interface SetLoginPassword {
-  type: "set-login-password";
-  password: string;
+export interface Login {
+  type: "login";
+  secrets: ConnectionSecrets;
 }
 
 export type Message =
   | AddTasks
-  | PollTasks
+  | FetchTasks
   | PauseTask
   | ResumeTask
   | DeleteTasks
   | GetConfig
   | ListDirectories
-  | SetLoginPassword;
+  | Login;
 
 const MESSAGE_TYPES: Record<Message["type"], true> = {
   "add-tasks": true,
   "delete-tasks": true,
   "pause-task": true,
-  "poll-tasks": true,
+  "fetch-tasks": true,
   "resume-task": true,
   "get-config": true,
   "list-directories": true,
-  "set-login-password": true,
+  login: true,
 };
 
 export const Message = {
@@ -104,13 +106,13 @@ export const Message = {
 
 export type Result = {
   "add-tasks": void;
-  "poll-tasks": void;
+  "fetch-tasks": void;
   "pause-task": MessageResponse;
   "resume-task": MessageResponse;
   "delete-tasks": MessageResponse;
   "get-config": MessageResponse<DownloadStationInfoConfig>;
   "list-directories": MessageResponse<Directory[]>;
-  "set-login-password": void;
+  login: void;
 };
 
 function makeMessageOperations<T extends Message["type"], U extends any[]>(
@@ -125,7 +127,7 @@ function makeMessageOperations<T extends Message["type"], U extends any[]>(
       }) as Promise<Result[T]>;
     },
     is: (m: object | null | undefined): m is DiscriminateUnion<Message, "type", T> => {
-      return m != null && (m as any).type == type;
+      return m != null && (m as any).type === type;
     },
   };
 }
@@ -138,7 +140,7 @@ export const AddTasks = makeMessageOperations(
   }),
 );
 
-export const PollTasks = makeMessageOperations("poll-tasks", () => ({}));
+export const FetchTasks = makeMessageOperations("fetch-tasks", () => ({}));
 
 export const PauseTask = makeMessageOperations("pause-task", (taskId: string) => ({
   taskId,
@@ -158,16 +160,18 @@ export const ListDirectories = makeMessageOperations("list-directories", (path?:
   path,
 }));
 
-export const SetLoginPassword = makeMessageOperations("set-login-password", (password: string) => ({
-  password,
+export const Login = makeMessageOperations("login", (secrets: ConnectionSecrets) => ({
+  secrets,
 }));
 
+/* eslint-disable no-useless-assignment -- that is the point; only tsc reads this block. */
 {
   // Compile-time check to make sure that these two different types that have to match, do.
-  let _message: Message["type"] = (null as unknown) as keyof Result;
-  let _result: keyof Result = (null as unknown) as Message["type"];
+  let _message: Message["type"] = null as unknown as keyof Result;
+  let _result: keyof Result = null as unknown as Message["type"];
 
   // Get the compiler to shut up. These lines don't necessarily catch type errors.
   _message = _result;
   _result = _message;
 }
+/* eslint-enable no-useless-assignment */

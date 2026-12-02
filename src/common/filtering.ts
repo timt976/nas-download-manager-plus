@@ -1,14 +1,16 @@
-import { default as sortBy } from "lodash/sortBy";
 import { default as partition } from "lodash/partition";
+import { default as sortBy } from "lodash/sortBy";
+
 import {
-  DownloadStationTask,
-  DownloadStationTaskNormalStatus,
-  DownloadStationTaskErrorStatus,
   ALL_TASK_ERROR_STATUSES,
   ALL_TASK_NORMAL_STATUSES,
+  DownloadStationTask,
+  DownloadStationTaskErrorStatus,
+  DownloadStationTaskNormalStatus,
 } from "../common/apis/synology/DownloadStation/Task";
-import type { VisibleTaskSettings, TaskSortType } from "./state";
+
 import { assertNever, recordKeys } from "./lang";
+import type { TaskSortType, VisibleTaskSettings } from "./state";
 
 const EXPLICIT_TASK_FILTER_TO_NORMAL_TYPES: {
   [K in "downloading" | "uploading" | "completed"]: DownloadStationTaskNormalStatus[];
@@ -20,7 +22,9 @@ const EXPLICIT_TASK_FILTER_TO_NORMAL_TYPES: {
 
 {
   // Compile-time unit test.
-  const _1: keyof VisibleTaskSettings = (null as any) as keyof typeof EXPLICIT_TASK_FILTER_TO_NORMAL_TYPES;
+  const _1: keyof VisibleTaskSettings =
+    null as any as keyof typeof EXPLICIT_TASK_FILTER_TO_NORMAL_TYPES;
+  // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- exists only for tsc.
   _1;
 }
 
@@ -29,10 +33,9 @@ const EXPLICITLY_SPECIFIED_TYPES = recordKeys(EXPLICIT_TASK_FILTER_TO_NORMAL_TYP
   [] as DownloadStationTaskNormalStatus[],
 );
 
-const ERRORED_TYPES = (ALL_TASK_ERROR_STATUSES as (
-  | DownloadStationTaskNormalStatus
-  | DownloadStationTaskErrorStatus
-)[]).concat(["error"]);
+const ERRORED_TYPES = (
+  ALL_TASK_ERROR_STATUSES as (DownloadStationTaskNormalStatus | DownloadStationTaskErrorStatus)[]
+).concat(["error"]);
 
 const OTHER_STATUSES = ALL_TASK_NORMAL_STATUSES.filter(
   (status) =>

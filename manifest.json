@@ -1,10 +1,30 @@
 {
   "manifest_version": 3,
-  "name": "NAS Download Manager (for Synology, v3)",
-  "version": "0.20.0",
+  "name": "NAS Download Manager (for Synology)",
+  "version": "1.0.0",
   "description": "__MSG_Add_and_manage_Download_Station_tasks_on_your_Synology_DiskStation__",
   "default_locale": "en",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{b17c0686-033c-4d03-b526-b16c99998c98}",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "minimum_chrome_version": "148",
+  "background": {
+    "service_worker": "src/background/index.ts",
+    "scripts": [
+      "src/background/index.ts"
+    ],
+    "type": "module"
+  },
   "permissions": [
+    "alarms",
     "contextMenus",
     "storage",
     "notifications"
@@ -13,9 +33,6 @@
     "http://*/*",
     "https://*/*"
   ],
-  "background": {
-    "service_worker": "dist/background/index.js"
-  },
   "content_scripts": [
     {
       "matches": [
@@ -23,7 +40,7 @@
         "https://*/*"
       ],
       "js": [
-        "dist/content/index.js"
+        "src/content/index.ts"
       ]
     }
   ],
@@ -39,8 +56,7 @@
     }
   },
   "options_ui": {
-    "page": "html/settings.html",
-    "open_in_tab": true
+    "page": "html/settings.html"
   },
   "icons": {
     "16": "icons/icon-16.png",

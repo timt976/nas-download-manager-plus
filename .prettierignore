@@ -1,11 +1,10 @@
 /.*
 *.zip
 *.log
-*.md
-yarn.lock
+package-lock.json
 dist/
 lib/
 icons/
 icon-sources/
-screenshots/
+node_modules/
 vendor/
