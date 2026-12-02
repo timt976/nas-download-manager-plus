@@ -20,7 +20,7 @@ export function Header(props: Props) {
   return (
     <header className={classNames({ "with-shadow": props.showDropShadow })}>
       <img src={props.disabledLogo ? "/icons/icon-64-disabled.png" : "/icons/icon-64.png"} />
-      <span className="extension-name">NAS Download Manager</span>
+      <span className="extension-name">NAS Download Manager Plus</span>
       <button
         onClick={props.onClickAddDownload}
         title={browser.i18n.getMessage("Add_download")}
@@ -67,6 +67,7 @@ export function Header(props: Props) {
           browser.runtime.openOptionsPage();
         }}
         title={browser.i18n.getMessage("Open_settings")}
+        aria-label="Open dashboard and settings"
         className={classNames({ "called-out": props.isMissingConfig })}
       >
         <div className="fa fa-lg fa-cog" />

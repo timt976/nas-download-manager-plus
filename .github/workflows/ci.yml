@@ -5,10 +5,11 @@ on:
   # the pull_request event, and push fires once on merge.
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     types: [opened, synchronize, reopened]
 
-# Nothing here writes anything back to the repository.
+# Build jobs are read-only. Only the tag release job can publish.
 permissions:
   contents: read
 
@@ -38,3 +39,33 @@ jobs:
       - run: npm ci
 
       - run: npm run ${{ matrix.script }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: matrix.script == 'package'
+        with:
+          name: nas-download-manager-plus
+          path: addon.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: |
+          node -e 'const version = require("./manifest.json").version; if (process.env.GITHUB_REF_NAME !== "v" + version || require("./package.json").version !== version) process.exit(1)'
+          npm run package
+          asset="nas-download-manager-plus-${GITHUB_REF_NAME}.zip"
+          mv addon.zip "$asset"
+          sha256sum "$asset" > "$asset.sha256"
+          gh release create "$GITHUB_REF_NAME" "$asset" "$asset.sha256" --verify-tag --prerelease --title "NAS Download Manager Plus $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
+        env:
+          GH_TOKEN: ${{ github.token }}

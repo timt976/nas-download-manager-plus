@@ -22,7 +22,7 @@ const UNSUPPORTED_API_VERSION_ERROR_CODES = [
 ];
 
 // Shown in DSM's list of trusted devices, under Control Panel > Security > Account.
-const DEVICE_NAME = "NAS Download Manager";
+const DEVICE_NAME = "NAS Download Manager Plus";
 
 const STALE_SESSION_ERROR_CODES = [
   105, // The logged-in session does not have permission.
@@ -70,13 +70,20 @@ export type SynologyLoginParameters = {
   username: string;
   password: string;
   session: SessionName;
-} & ({ deviceToken: string | undefined } | { otpCode: string | undefined } | {});
+} & (
+  | { deviceToken: string | undefined }
+  | { otpCode: string | undefined; rememberDevice?: boolean }
+  | {}
+);
 
 export const SynologyLoginParameters = {
   fromConnection: (
     identifiers: ConnectionIdentifiers | undefined,
     password: string | undefined,
-    using: { deviceToken: string | undefined } | { otpCode: string | undefined } | {} = {},
+    using:
+      | { deviceToken: string | undefined }
+      | { otpCode: string | undefined; rememberDevice?: boolean }
+      | {} = {},
   ): SynologyLoginParameters | ConnectionFailure => {
     const baseUrl = identifiers != null ? getHostUrl(identifiers) : undefined;
     // A missing password is reported separately, and only when it is the only thing missing, because
@@ -251,7 +258,7 @@ export class SynologyClient {
           // that isn't enough.
           return await attempt(6, {
             otp_code: login.otpCode,
-            enable_device_token: "yes",
+            enable_device_token: login.rememberDevice === false ? "no" : "yes",
             device_name: DEVICE_NAME,
           });
         }

@@ -1,0 +1,452 @@
+import "./style.css";
+import { type FormEvent, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+
+import type { DashboardTask, ProfileCommand, ProfileResponse } from "../background/profiles";
+import {
+  LEGACY_PROFILE,
+  type Profile,
+  type ProfilePreferences,
+  getPreferences,
+  validateEndpoint,
+} from "../common/profiles";
+import { PersistentState } from "../common/state";
+
+const legacy = {
+  id: LEGACY_PROFILE,
+  name: "Original Synology connection",
+  provider: "synology",
+} as const;
+const legacyLink =
+  document
+    .querySelector<HTMLTemplateElement>("#legacy-link")
+    ?.content.querySelector("a")
+    ?.getAttribute("href") ?? "./settings.html";
+
+async function request(command: ProfileCommand): Promise<DashboardTask[]> {
+  const response: ProfileResponse = await browser.runtime.sendMessage({
+    channel: "nas-plus",
+    command,
+  });
+  if ("error" in response) throw new Error(response.error);
+  return response.tasks;
+}
+
+function describe(error: unknown) {
+  return error instanceof Error ? error.message : "The request failed.";
+}
+
+function Server({
+  profile,
+  remove,
+}: {
+  profile: Pick<Profile, "id" | "name" | "provider">;
+  remove?: () => Promise<void>;
+}) {
+  const [tasks, setTasks] = useState<DashboardTask[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(true);
+  const [confirm, setConfirm] = useState("");
+  const [loaded, setLoaded] = useState(false);
+
+  async function run(operation: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await operation();
+    } catch (reason) {
+      setError(describe(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function refresh() {
+    try {
+      setTasks(await request({ profile: profile.id, action: "list" }));
+      setLoaded(true);
+    } catch (reason) {
+      setLoaded(false);
+      setTasks([]);
+      throw reason;
+    }
+  }
+
+  useEffect(() => {
+    let mounted = true;
+    void request({ profile: profile.id, action: "list" }).then(
+      (tasks) => {
+        if (!mounted) return;
+        setTasks(tasks);
+        setLoaded(true);
+        setBusy(false);
+      },
+      (reason) => {
+        if (!mounted) return;
+        setError(describe(reason));
+        setBusy(false);
+      },
+    );
+    return () => {
+      mounted = false;
+    };
+  }, [profile.id]);
+
+  function connect(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const secret = String(data.get("secret") ?? "");
+    const otp = String(data.get("otp") ?? "").trim() || undefined;
+    form.reset();
+    void run(async () => {
+      setLoaded(false);
+      setTasks([]);
+      const tasks = await request({
+        profile: profile.id,
+        action: "connect",
+        secret,
+        otp,
+        rememberDevice: data.has("rememberDevice"),
+      });
+      setTasks(tasks);
+      setLoaded(true);
+    });
+  }
+
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const url = String(new FormData(form).get("link")).trim();
+    void run(async () => {
+      await request({ profile: profile.id, action: "add", url });
+      form.reset();
+      await refresh();
+    });
+  }
+
+  return (
+    <section className="panel">
+      <header>
+        <div>
+          <small>
+            {profile.provider === "synology" ? "Synology Download Station" : "qBittorrent"}
+          </small>
+          <h2>{profile.name}</h2>
+        </div>
+        <button type="button" disabled={busy} onClick={() => void run(refresh)}>
+          Refresh
+        </button>
+      </header>
+      {remove && (
+        <details open={!loaded || undefined}>
+          <summary>Session credentials</summary>
+          <form onSubmit={connect} className="controls" autoComplete="off">
+            <label>
+              {profile.provider === "synology" ? "Password" : "API key"}
+              <input type="password" name="secret" required autoComplete="off" />
+            </label>
+            {profile.provider === "synology" && (
+              <>
+                <label>
+                  Verification code
+                  <input
+                    name="otp"
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    autoComplete="one-time-code"
+                  />
+                </label>
+                <label className="check">
+                  <input type="checkbox" name="rememberDevice" defaultChecked /> Trust device for
+                  this browser session
+                </label>
+              </>
+            )}
+            <button disabled={busy}>Connect</button>
+          </form>
+        </details>
+      )}
+      <form onSubmit={add} className="controls">
+        <label className="grow">
+          Download link
+          <input
+            name="link"
+            type="url"
+            required
+            placeholder={
+              profile.provider === "qbittorrent"
+                ? "magnet:… or https://…/file.torrent"
+                : "https://…"
+            }
+          />
+        </label>
+        <button disabled={busy || !loaded}>Add download</button>
+      </form>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {busy && <p role="status">Working…</p>}
+      {loaded && tasks.length === 0 && <p>No downloads.</p>}
+      {!!tasks.length && (
+        <ul className="tasks">
+          {tasks.map((task) => (
+            <li key={task.id}>
+              <div className="grow">
+                <strong>{task.title}</strong>
+                <div className="progress">
+                  <progress
+                    max={1}
+                    value={Math.max(0, Math.min(1, task.progress))}
+                    aria-label={task.title}
+                  />{" "}
+                  <small>{task.status}</small>
+                </div>
+              </div>
+              <div className="controls">
+                {(["stop", "start", "delete"] as const).map((action) => (
+                  <button
+                    key={action}
+                    disabled={busy}
+                    onClick={() => {
+                      if (action === "delete" && confirm !== task.id) {
+                        setConfirm(task.id);
+                        return;
+                      }
+                      setConfirm("");
+                      void run(async () => {
+                        await request({ profile: profile.id, action, task: task.id });
+                        await refresh();
+                      });
+                    }}
+                  >
+                    {action === "stop"
+                      ? "Pause"
+                      : action === "start"
+                        ? "Resume"
+                        : confirm === task.id
+                          ? "Confirm removal"
+                          : "Remove"}
+                  </button>
+                ))}
+                {confirm === task.id && <button onClick={() => setConfirm("")}>Cancel</button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {remove && (
+        <footer>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (confirm !== "profile") setConfirm("profile");
+              else void run(remove);
+            }}
+          >
+            {confirm === "profile" ? "Confirm profile removal" : "Remove profile"}
+          </button>
+          {confirm === "profile" && (
+            <button type="button" onClick={() => setConfirm("")}>
+              Cancel
+            </button>
+          )}
+        </footer>
+      )}
+    </section>
+  );
+}
+
+function Dashboard() {
+  const [preferences, setPreferences] = useState<ProfilePreferences>();
+  const [legacyExists, setLegacyExists] = useState(false);
+  const [provider, setProvider] = useState<Profile["provider"]>("synology");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    void getPreferences().then(setPreferences, (reason) => setError(describe(reason)));
+    void PersistentState.get().then(
+      (state) => setLegacyExists(Boolean(state?.settings.connection.identifiers?.hostname)),
+      () => {},
+    );
+  }, []);
+
+  async function save(next: ProfilePreferences) {
+    setSaving(true);
+    setError("");
+    try {
+      await browser.storage.local.set({ plusPreferences: next });
+      setPreferences(next);
+      return true;
+    } catch (reason) {
+      setError(describe(reason));
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function addProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!preferences) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    try {
+      const profile: Profile = {
+        id: crypto.randomUUID(),
+        name: String(data.get("name")).trim(),
+        url: validateEndpoint(String(data.get("url"))),
+        provider,
+        username: provider === "synology" ? String(data.get("username")).trim() : "",
+      };
+      if (!profile.name || (provider === "synology" && !profile.username))
+        throw new Error("Enter a profile name and the required username.");
+      if (
+        preferences.profiles.some(
+          (server) =>
+            server.provider === provider &&
+            server.url === profile.url &&
+            server.username === profile.username,
+        )
+      )
+        throw new Error("This server and account already have a profile.");
+      if (await save({ ...preferences, profiles: [...preferences.profiles, profile] }))
+        form.reset();
+    } catch (reason) {
+      setError(describe(reason));
+    }
+  }
+
+  return (
+    <main>
+      <header className="masthead">
+        <h1>NAS Download Manager Plus</h1>
+        <a href={legacyLink}>Original Synology settings</a>
+      </header>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {preferences && (
+        <>
+          <section className="panel">
+            <h2>Routing and appearance</h2>
+            <div className="controls">
+              {(["torrentTarget", "otherTarget"] as const).map((target) => (
+                <label key={target}>
+                  {target === "torrentTarget"
+                    ? "Magnet and .torrent links"
+                    : "Other download links"}
+                  <select
+                    disabled={saving}
+                    value={preferences[target]}
+                    onChange={(event) =>
+                      void save({ ...preferences, [target]: event.target.value })
+                    }
+                  >
+                    <option value="">Original Synology connection</option>
+                    {preferences.profiles
+                      .filter((p) => target === "torrentTarget" || p.provider === "synology")
+                      .map((p) => (
+                        <option value={p.id} key={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              ))}
+              <label>
+                Theme
+                <select
+                  disabled={saving}
+                  value={preferences.theme}
+                  onChange={(event) => {
+                    const theme = event.target.value as ProfilePreferences["theme"];
+                    void save({ ...preferences, theme });
+                  }}
+                >
+                  <option value="auto">System</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </select>
+              </label>
+            </div>
+          </section>
+          <section className="panel">
+            <h2>Add server</h2>
+            <form className="controls" onSubmit={(event) => void addProfile(event)}>
+              <label>
+                Provider
+                <select
+                  value={provider}
+                  onChange={(event) => setProvider(event.target.value as Profile["provider"])}
+                >
+                  <option value="synology">Synology Download Station</option>
+                  <option value="qbittorrent">qBittorrent</option>
+                </select>
+              </label>
+              <label>
+                Name
+                <input name="name" required maxLength={64} />
+              </label>
+              <label className="grow">
+                HTTPS server address
+                <input name="url" type="url" required placeholder="https://nas.example.com:5001" />
+              </label>
+              {provider === "synology" && (
+                <label>
+                  Username
+                  <input name="username" required />
+                </label>
+              )}
+              <button disabled={saving}>Add profile</button>
+            </form>
+          </section>
+          {legacyExists && <Server profile={legacy} />}
+          {preferences.profiles.map((profile) => (
+            <Server
+              key={profile.id}
+              profile={profile}
+              remove={async () => {
+                if (
+                  await save({
+                    ...preferences,
+                    profiles: preferences.profiles.filter(({ id }) => id !== profile.id),
+                    torrentTarget:
+                      preferences.torrentTarget === profile.id ? "" : preferences.torrentTarget,
+                    otherTarget:
+                      preferences.otherTarget === profile.id ? "" : preferences.otherTarget,
+                  })
+                )
+                  await request({ profile: profile.id, action: "forget" });
+              }}
+            />
+          ))}
+        </>
+      )}
+    </main>
+  );
+}
+
+function App() {
+  useEffect(() => {
+    const applyTheme = () =>
+      void getPreferences().then(
+        ({ theme }) => {
+          document.documentElement.dataset.theme = theme;
+        },
+        () => {},
+      );
+    applyTheme();
+    browser.storage.local.onChanged.addListener(applyTheme);
+    return () => browser.storage.local.onChanged.removeListener(applyTheme);
+  }, []);
+  return <Dashboard />;
+}
+
+createRoot(document.getElementById("root")!).render(<App />);

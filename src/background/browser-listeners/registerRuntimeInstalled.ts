@@ -15,7 +15,7 @@ export function registerRuntimeInstalled() {
     browser.contextMenus.create({
       id: DOWNLOAD_MENU_ITEM_ID,
       enabled: true,
-      title: browser.i18n.getMessage("Download_with_DownloadStation"),
+      title: browser.i18n.getMessage("Send_to_NAS_Download_Manager_Plus"),
       contexts: ["link", "audio", "video", "image", "selection"],
     });
   });

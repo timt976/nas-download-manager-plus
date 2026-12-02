@@ -1,4 +1,4 @@
-import { BaseRequest, RestApiResponse, SessionName, get } from "./shared";
+import { BaseRequest, RestApiResponse, SessionName, get, post } from "./shared";
 
 const CGI_NAME = "auth";
 const API_NAME = "SYNO.API.Auth";
@@ -33,7 +33,7 @@ function Login(
   baseUrl: string,
   options: AuthLoginRequest,
 ): Promise<RestApiResponse<AuthLoginResponse>> {
-  return get(baseUrl, CGI_NAME, {
+  return post(baseUrl, CGI_NAME, {
     ...options,
     api: API_NAME,
     method: "login",

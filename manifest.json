@@ -1,51 +1,34 @@
 {
   "manifest_version": 3,
-  "name": "NAS Download Manager (for Synology)",
+  "name": "NAS Download Manager Plus",
   "version": "1.0.0",
-  "description": "__MSG_Add_and_manage_Download_Station_tasks_on_your_Synology_DiskStation__",
+  "description": "Manage Synology Download Station and qBittorrent downloads from your browser.",
   "default_locale": "en",
   "browser_specific_settings": {
     "gecko": {
-      "id": "{b17c0686-033c-4d03-b526-b16c99998c98}",
+      "id": "nas-download-manager-plus@timt976.github.io",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
-        "required": [
-          "none"
-        ]
+        "required": ["none"]
       }
     }
   },
   "minimum_chrome_version": "148",
   "background": {
     "service_worker": "src/background/index.ts",
-    "scripts": [
-      "src/background/index.ts"
-    ],
+    "scripts": ["src/background/index.ts"],
     "type": "module"
   },
-  "permissions": [
-    "alarms",
-    "contextMenus",
-    "storage",
-    "notifications"
-  ],
-  "host_permissions": [
-    "http://*/*",
-    "https://*/*"
-  ],
+  "permissions": ["alarms", "contextMenus", "storage", "notifications"],
+  "host_permissions": ["http://*/*", "https://*/*"],
   "content_scripts": [
     {
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ],
-      "js": [
-        "src/content/index.ts"
-      ]
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["src/content/index.ts"]
     }
   ],
   "action": {
-    "default_title": "NAS Download Manager",
+    "default_title": "NAS Download Manager Plus",
     "default_popup": "html/popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
@@ -56,7 +39,8 @@
     }
   },
   "options_ui": {
-    "page": "html/settings.html"
+    "page": "html/dashboard.html",
+    "open_in_tab": true
   },
   "icons": {
     "16": "icons/icon-16.png",

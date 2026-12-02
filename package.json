@@ -1,7 +1,7 @@
 {
-  "name": "nas-download-manager",
-  "version": "0.0.0",
-  "description": "An open source browser extension for adding/managing download tasks to your Synology DiskStation.",
+  "name": "nas-download-manager-plus",
+  "version": "1.0.0",
+  "description": "A browser extension for Synology Download Station and qBittorrent.",
   "scripts": {
     "test": "jest",
     "lint": "prettier --check . && eslint .",
@@ -10,7 +10,7 @@
     "browser:firefox": "web-ext run --source-dir dist --target firefox-desktop --firefox-profile ./.firefox-profile --profile-create-if-missing --keep-profile-changes --devtools --url about:debugging#/runtime/this-firefox",
     "browser:chrome": "web-ext run --source-dir dist --target chromium --chromium-profile ./.chrome-profile --profile-create-if-missing --url chrome://extensions",
     "watch": "parcel watch manifest.json --no-hmr",
-    "dist": "rm -rf dist && parcel build manifest.json --no-source-maps",
+    "dist": "rm -rf dist && parcel build manifest.json --no-source-maps && cp LICENSE dist/LICENSE && cp vendor/fontawesome-free-5.0.13/LICENSE.txt dist/LICENSE-Font-Awesome",
     "package": "npm run dist && npm run check:dist && npm run zip",
     "zip": "rm -f addon.zip && cd dist && zip -qr ../addon.zip . -x '**/*.map' -x '**/.DS_Store'",
     "zip-sources": "rm -f sources.zip && git archive --format=zip -o sources.zip HEAD -- ':!screenshots/mock'",
@@ -20,7 +20,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/seansfkelley/nas-download-manager.git"
+    "url": "git+https://github.com/timt976/nas-download-manager-plus.git"
   },
   "license": "MIT",
   "@parcel/bundler-default": {
@@ -64,8 +64,7 @@
   },
   "dependencies": {
     "classnames": "^2.3.1",
-    "lodash": "^4.17.21",
-    "query-string": "^7.1.3",
+    "lodash": "^4.18.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-textarea-autosize": "^8.5.9"

@@ -1,5 +1,3 @@
-import { stringify } from "query-string";
-
 import { typesafePick } from "../../lang";
 
 export class BadResponseError extends Error {
@@ -84,6 +82,8 @@ async function fetchWithErrorHandling(
     const response = await fetch(url, {
       ...init,
       credentials: "omit",
+      redirect: "error",
+      cache: "no-store",
       signal: abortController.signal,
     });
     if (!response.ok) {
@@ -116,13 +116,13 @@ export async function get<O extends object>(
   cgi: string,
   request: ApiRequest,
 ): Promise<RestApiResponse<O>> {
-  const url = `${baseUrl}/webapi/${cgi}.cgi?${stringify({
-    ...request,
-    _sid: request.sid,
-    timeout: undefined,
-    meta: undefined,
-  })}`;
-
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries({ ...request, _sid: request.sid })) {
+    if (key !== "timeout" && key !== "meta" && value !== undefined && !isFormFile(value)) {
+      params.set(key, String(value));
+    }
+  }
+  const url = `${baseUrl}/webapi/${cgi}.cgi?${params}`;
   return fetchWithErrorHandling(url, { method: "GET" }, request.timeout, {
     ...request.meta,
     ...typesafePick(request, "method", "version"),
@@ -134,28 +134,24 @@ export async function post<O extends object>(
   cgi: string,
   request: ApiRequest,
 ): Promise<RestApiResponse<O>> {
-  const formData = new FormData();
+  const fields = Object.entries(request).filter(
+    ([key, value]) => key !== "timeout" && key !== "meta" && value !== undefined,
+  );
+  const formData = fields.some(([, value]) => isFormFile(value))
+    ? new FormData()
+    : new URLSearchParams();
 
-  for (const k of Object.keys(request)) {
-    const v = request[k];
-    if (k !== "timeout" && k !== "meta" && v !== undefined && !isFormFile(v)) {
-      // String() !== new String(). This produces lowercase-s strings, not capital-S Strings.
-      formData.append(k, String(v));
+  for (const [key, value] of fields) {
+    if (!isFormFile(value)) formData.append(key, String(value));
+  }
+  if (request.sid) formData.append("_sid", request.sid);
+  if (formData instanceof FormData) {
+    for (const [key, value] of fields) {
+      if (isFormFile(value)) formData.append(key, value.content, value.filename);
     }
   }
 
-  if (request.sid) {
-    formData.append("_sid", request.sid);
-  }
-
-  for (const k of Object.keys(request)) {
-    const v = request[k];
-    if (k !== "timeout" && k !== "meta" && v !== undefined && isFormFile(v)) {
-      formData.append(k, v.content, v.filename);
-    }
-  }
-
-  const url = `${baseUrl}/webapi/${cgi}.cgi?${stringify({ _sid: request.sid })}`;
+  const url = `${baseUrl}/webapi/${cgi}.cgi`;
 
   return fetchWithErrorHandling(url, { method: "POST", body: formData }, request.timeout, {
     ...request.meta,

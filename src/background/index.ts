@@ -13,12 +13,14 @@ import { registerContextMenus } from "./browser-listeners/registerContextMenus";
 import { registerMessages } from "./browser-listeners/registerMessages";
 import { registerRuntimeInstalled } from "./browser-listeners/registerRuntimeInstalled";
 import { singleton } from "./clientSingleton";
+import { registerProfiles } from "./profiles";
 import { notifyForCompletedDownloads } from "./state-listeners/notifyForCompletedDownloads";
 import { updateBackgroundPollAlarm } from "./state-listeners/updateBackgroundPollAlarm";
 import { updateBadge } from "./state-listeners/updateBadge";
 
 registerAlarms();
 registerContextMenus();
+registerProfiles();
 registerMessages();
 registerRuntimeInstalled();
 

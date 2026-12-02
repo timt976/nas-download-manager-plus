@@ -1,5 +1,3 @@
-import { parse as parseQueryString } from "query-string";
-
 import {
   ALL_DOWNLOADABLE_PROTOCOLS,
   AUTO_DOWNLOAD_TORRENT_FILE_PROTOCOLS,
@@ -110,13 +108,7 @@ export const EMULE_FILENAME_REGEX = /\|file\|([^|]+)\|/;
 
 export function guessFileNameFromUrl(url: string): string | undefined {
   if (startsWithAnyProtocol(url, MAGNET_PROTOCOL)) {
-    const dn = parseQueryString(url).dn;
-    if (dn) {
-      // A valueless key, as in "magnet:?dn", parses to null rather than to a string.
-      return (typeof dn === "string" ? dn : dn[0]) ?? undefined;
-    } else {
-      return undefined;
-    }
+    return URL.parse(url)?.searchParams.get("dn") || undefined;
   } else if (startsWithAnyProtocol(url, EMULE_PROTOCOL)) {
     return url.match(EMULE_FILENAME_REGEX)?.[1] || undefined;
   } else {

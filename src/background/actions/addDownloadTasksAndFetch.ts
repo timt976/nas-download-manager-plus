@@ -14,9 +14,11 @@ import {
 } from "../../common/apis/synology";
 import { saveLastSevereError } from "../../common/errorHandlers";
 import { assertNever } from "../../common/lang";
+import { getPreferences, routeLink } from "../../common/profiles";
 import { NotificationType, sendNotification } from "../../common/sendNotification";
 import { PersistentState } from "../../common/state";
 import type { UnionByDiscriminant } from "../../common/types";
+import { addProfileDownload } from "../profiles";
 
 import { fetchTasks } from "./fetchTasks";
 import { ResolvedUrl, guessFileNameFromUrl, resolveUrl, sanitizeUrlForSynology } from "./urls";
@@ -394,6 +396,30 @@ export async function addDownloadTasksAndFetch(
 ): Promise<void> {
   const enableFeedbackNotifications =
     (await PersistentState.get())?.settings.notifications.enableFeedbackNotifications ?? false;
+
+  if (!options || !Object.values(options).some(Boolean)) {
+    const preferences = await getPreferences();
+    if (preferences.torrentTarget || preferences.otherTarget) {
+      const legacyUrls: string[] = [];
+      for (const url of urls) {
+        const profile = routeLink(url, preferences);
+        if (!profile) {
+          legacyUrls.push(url);
+          continue;
+        }
+        try {
+          await addProfileDownload(profile, url);
+          if (enableFeedbackNotifications) {
+            sendNotification("Download added", profile.name, "success");
+          }
+        } catch {
+          sendNotification("Download failed", `Check ${profile.name} in the dashboard.`, "failure");
+        }
+      }
+      if (urls.length > 0 && legacyUrls.length === 0) return;
+      urls = legacyUrls;
+    }
+  }
 
   const normalizedOptions = {
     ...options,

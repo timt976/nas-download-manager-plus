@@ -1,133 +1,42 @@
-# NAS Download Manager
+# NAS Download Manager Plus
 
-> An open source browser extension for adding/managing download tasks to your Synology DiskStation.
+A browser extension for Synology Download Station and qBittorrent. Open the toolbar popup and choose its settings button to open the dashboard. Existing Synology settings and the original Download Station popup are accessible from the dashboard.
 
-[![Donate](https://img.shields.io/badge/Donate%20$2-PayPal-brightgreen.svg)](https://paypal.me/downloadmanager/2)
+## Install
 
-## 🔧 Maintenance Mode 🔧
+Get the versioned ZIP and SHA-256 checksum from [GitHub Releases](https://github.com/timt976/nas-download-manager-plus/releases). Unzip it and choose **Load unpacked** in Chrome or Edge's developer-mode extensions page. In desktop Firefox, use **Load Temporary Add-on** in `about:debugging` and select the ZIP or the extracted manifest. The inherited minimum versions are Chromium 148 and Firefox 140. Plus has a distinct extension identity, so a separate installation needs its own settings.
 
-NAS Download Manager is in maintenance mode. See [the announcement](https://github.com/seansfkelley/nas-download-manager/issues/227) for details.
+## Connect and route downloads
 
-## Having an Issue?
+1. Add a profile using an HTTPS address with a certificate trusted by the browser. Enter the complete address including any port or reverse-proxy path.
+2. For Synology, use a DSM account with Download Station access. When DSM requests MFA, submit the password and a current six-digit authenticator code. Selecting **Trust device for this browser session** allows the extension to use the resulting device token to recover from an expired session. If DSM rejects or revokes the token, reconnect with a fresh code.
+3. For qBittorrent 5.2 or later, generate a WebUI API key in **Preferences → WebUI → API Key**, then enter it in the profile. The key is used as a Bearer token without browser cookies. Keep the WebUI protections enabled.
+4. Keep multiple profiles open in the same dashboard. Add links directly to a server, list tasks, pause, resume, or remove them. qBittorrent removal leaves files in place. Select separate routing targets for magnet/HTTP .torrent links and other download links. Routing applies to the existing right-click and enabled link capture flows. Original Synology advanced downloads that explicitly specify a destination, FTP credentials, or archive password use the original connection.
+5. Select System, Light, or Dark for the dashboard.
 
-If you're here because of an issue with the extension, please check the [FAQ](./FAQ.md) first. If you can't find an answer there, feel free to [open an issue](https://github.com/seansfkelley/nas-download-manager/issues)!
+New profiles keep labels and addresses in extension-local storage. Passwords, API keys, trusted-device tokens and cached authorization live in browser session storage and disappear on restart or extension reload. TOTP codes are used for login and discarded. New profiles reject HTTP and redirects. The original Synology settings retain their upstream options, including user-selected password persistence and HTTP compatibility. Disable **Remember password** in those settings to keep original credentials session-only.
 
-## About
+## QuickConnect
 
-NAS Download Manager allows you to add and manage your download tasks on your Synology DiskStation right from your browser. It requires a Synology NAS with DSM version 4 or higher.
+Synology documents Download Station access through the [QuickConnect Web Portal](https://kb.synology.com/en-us/WP/Synology_QuickConnect_White_Paper/4). The portal negotiates LAN, WAN and relay paths in the browser. The published DSM Login Web API describes requests to a known DSM endpoint. It does not specify a stable QuickConnect ID-to-API endpoint contract for this extension. Use a directly reachable HTTPS DSM URL over LAN, VPN or a reverse proxy. The extension does not submit credentials to the QuickConnect landing page, follow redirects, or attempt automatic relay resolution.
 
-Please note that NAS Download Manager is not an official Synology offering.
+## Development and release
 
-### Features
+Use the Node major version from `.nvmrc`, then run `npm ci`. Run `npm run lint`, `npm run typecheck`, `npm test -- --runInBand`, and `npm run package`. Load the resulting `dist` directory for a development install. GitHub Actions builds ZIP artifacts on `main` and pull requests. Pushing a tag matching the manifest and package version (for example `v1.0.0`) publishes a GitHub prerelease with a ZIP and checksum after CI passes.
 
-- Right-click and download many types of media (`<video>` and `<audio>` tags) and files (e.g. `.torrent` files).
-- Clear all completed tasks with one click.
-- Choose destination folder for new download tasks.
-- View, filter and sort all the current download tasks in the extension popup.
-- Add/pause/resume/remove download tasks in the extension popup.
-- System notifications for completed download tasks.
-- Open some types of links (e.g. `magnet:`) in the extension rather than a desktop application.
+### DS918+ live acceptance checklist
 
-### Officially Supported Browsers
+Reported test system: DS918+, DSM 7.4.1-90080 Update 2, Download Station 4.1.2-5012 and qBittorrent 5.3.0-7. Confirm installed versions on the NAS before testing. Use a dedicated DSM account, a qBittorrent WebUI API key and HTTPS endpoints reachable from the test browser. Use authorized test downloads, such as a Linux distribution torrent and a small file served by a test endpoint.
 
-- Firefox 140 or higher ([view listing](https://addons.mozilla.org/en-US/firefox/addon/nas-download-manager/))
-- Chrome 148 or higher ([view listing](https://chrome.google.com/webstore/detail/nas-download-manager/iaijiochiiocodhamehbpmdlobhgghgi))
-- Edge 148 or higher (see [how to install from Chrome Web Store](https://support.microsoft.com/en-us/help/4538971/microsoft-edge-add-or-remove-extensions) and use the Chrome link above)
-- Opera (using the [Install Chrome Extensions](https://addons.opera.com/en/extensions/details/install-chrome-extensions/) extension to install from the Chrome link above)
+- Add two profiles and verify each one lists only its own tasks. Repeat with two Synology accounts or servers if available.
+- On Synology, try a password-only login for an account without MFA, then test missing, incorrect and correct TOTP for an MFA account. Confirm account lockout policy before testing bad codes.
+- With trusted-device recovery enabled, expire the DSM session and refresh. Confirm that a fresh session is obtained without a code while the browser stays open. Revoke the trusted device, expire the session again and confirm the next login asks for a current code. Restart the browser and verify profiles remain but require credentials.
+- Add HTTP and magnet test downloads in Download Station. Exercise pause, resume, removal and the original popup's destination selector. Check separate routing of magnetic and HTTP links using the browser right-click menu and optional magnet capture.
+- On qBittorrent, verify API-key login and invalid-key feedback. Add a magnet and public .torrent link. Verify pause, resume and removal with files retained. Rotate the API key and reconnect.
+- Verify dashboard at a narrow viewport, all themes, and browser restart behavior in Chrome and Firefox. Test a direct HTTPS URL from LAN and VPN. For optional QuickConnect research, compare the official DSM portal on LAN and off-network, recording redirects and whether a known final HTTPS URL exposes the DSM API. Keep credentials and final URLs out of shared logs.
 
-Older browsers will not be offered the update, and will stay on the last version that worked for them.
+## Attribution
 
-### Unsupported Browsers
+Based on [NAS Download Manager v1.0.0](https://github.com/seansfkelley/nas-download-manager/tree/v1.0.0) by Sean Kelley and contributors. The tagged package declares MIT and the [upstream Firefox listing](https://addons.mozilla.org/en-US/firefox/addon/nas-download-manager/) identifies v1.0.0 as MIT. The tag does not contain a root license file. This repository includes the MIT terms and credits the upstream authors. Upstream commit history and icon sources are retained.
 
-There are currently no plans to support the following browsers.
-
-- Safari
-
-## Privacy
-
-NAS Download Manager needs your login credentials to communicate with your NAS. It doesn't collect, store or transmit any other information. [Read more.](./PRIVACY.md)
-
-## Development
-
-### Prerequisites
-
-The Node version is pinned in `.nvmrc`. Run `nvm use` if you have [nvm](https://github.com/nvm-sh/nvm).
-
-### Actively Developing the Extension
-
-These instructions describe how to build and automatically re-build the assets for the extension for quick iteration during active development. For building, optimizing and packaging the extension for distribution, see the next section.
-
-Please note that while the build tasks will auto-recompile, the browser may not pick up changes automatically. In particular, changes to code running in the extension's background generally requires you to explicitly refresh the extension (for which there is usually a button in the debugging interface). Changes to language support may require you to remove the development extension entirely and re-add it.
-
-1. Install dependencies.
-
-   ```sh
-   npm install
-   ```
-
-2. Start a build to watch files and auto-recompile code on change.
-
-   ```sh
-   npm run watch
-   ```
-
-3. In a second terminal, launch a browser with the extension already installed.
-
-   ```sh
-   npm run browser:firefox # or browser:chrome
-   ```
-
-   This uses [web-ext](https://extensionworkshop.com/documentation/develop/web-ext-command-reference/), which opens the browser with the extension loaded and reloads it as files change.
-
-   Each runs with a dedicated directory-local profile created on first use, so the connection settings you enter survive between runs instead of needing to be re-entered every time. Note that this means your NAS password is stored there unencrypted, the same way the browser stores it for the installed extension. Delete the directory to start from a clean slate.
-
-   To load it by hand instead: in Firefox, open `about:debugging` > This Firefox > Load Temporary Add-on... and select `dist/manifest.json`; in Chrome, open `chrome://extensions` > Enable "Developer mode" > Load unpacked > select `dist`.
-
-### Packing the Extension for Distribution
-
-1. Install dependencies.
-
-   ```sh
-   npm install
-   ```
-
-2. Build the extension, check it against the validation rules addons.mozilla.org applies, and zip it
-   into a file suitable for distribution.
-
-   ```sh
-   npm run package
-   ```
-
-3. _(Optional)_ Zip all source code into a file suitable for distribution.
-
-   ```sh
-   npm run zip-sources
-   ```
-
-### Translating the Extension
-
-I need help localizing NAS Download Manager! Read in detail about [how to localize WebExtensions](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Internationalization), or skip to the sections below for short summaries.
-
-#### Adding a New Language
-
-In order to add the new language, base your translation file off the English messages file.
-
-1. Copy `_locales/en/messages.json` into a new file at `_locales/<your language code>/messages.json`.
-2. Edit the `message` field in each item with your translation.
-3. In `src/common/format.ts`, add your language code to `TRANSLATED_LOCALES` so that relative times ("updated 5 minutes ago") are rendered in it too. A test checks this list against `_locales/`.
-4. Load (or reload) the extension to test it out. You may need to remove the extension entirely and then re-add it for changes to be reflected.
-5. Open a pull request!
-
-There are automated checks to ensure that you're only defining translated strings that the extension actually uses.
-
-#### Editing an Existing Language
-
-If you're adding more strings for an incomplete translation, you can use `./scripts/diff-messages <your language code>` to get a list of all the entries you need to add to the `messages.json` in a format that is easily copy-pasted:
-
-```
-$ ./scripts/diff-messages ru
-"Badge_shows": {
-  "message": "Badge shows",
-  "description": "Prefix text for badge-display-type dropdown."
-},
-```
+Font Awesome Free 5.0.13 is distributed under its accompanying [license](vendor/fontawesome-free-5.0.13/LICENSE.txt). NAS Download Manager Plus is independently maintained.
