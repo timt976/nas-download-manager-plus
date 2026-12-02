@@ -12,7 +12,7 @@ import {
   getPreferences,
   getProfileCredentials,
   isTorrentUrl,
-  saveProfileCredentials,
+  validateEndpoint,
 } from "../common/profiles";
 
 import { singleton } from "./clientSingleton";
@@ -24,14 +24,32 @@ export interface DashboardTask {
   progress: number;
 }
 
+export interface ConnectionInput {
+  secret: string;
+  otp?: string;
+  rememberDevice?: boolean;
+}
+
+export interface VerifiedConnection {
+  sid?: string;
+  deviceToken?: string;
+}
+
 export type ProfileCommand =
   | { profile: string; action: "list" }
   | { profile: string; action: "forget" }
-  | { profile: string; action: "connect"; secret: string; otp?: string; rememberDevice?: boolean }
+  | ({ profile: string; action: "connect" } & ConnectionInput)
   | { profile: string; action: "add"; url: string }
   | { profile: string; action: "stop" | "start" | "delete"; task: string };
 
 export type ProfileResponse = { tasks: DashboardTask[] } | { error: string };
+export type ProfileSetupRequest =
+  | { action: "test"; draft: Profile; login: ConnectionInput }
+  | { action: "save"; draft: Profile; secret: string; verified: VerifiedConnection };
+export type ProfileSetupResponse =
+  | { verified: VerifiedConnection }
+  | { preferences: Awaited<ReturnType<typeof getPreferences>>; profileId: string }
+  | { error: string };
 
 const synologyClients = new Map<string, SynologyClient>();
 const pendingRequests = new Map<string, Promise<unknown>>();
@@ -158,29 +176,8 @@ async function run(command: ProfileCommand): Promise<DashboardTask[]> {
   }
 
   if (command.action === "connect" && profile) {
-    if (!command.secret) throw new Error("Enter your credentials.");
-    await browser.storage.session.set({ [`plusAuth:${profile.id}`]: null });
-    await saveProfileCredentials(profile.id, { secret: command.secret });
-  }
-
-  if (command.action === "connect" && profile?.provider === "synology") {
-    const login = new SynologyClient(
-      async () => ({
-        baseUrl: profile.url,
-        username: profile.username,
-        password: command.secret,
-        otpCode: command.otp,
-        rememberDevice: command.rememberDevice,
-        session: SessionName.DownloadStation,
-      }),
-      async () => undefined,
-      async () => {},
-    );
-    const { sid, did } = requireSynologySuccess(await login.Auth.Login());
-    await saveProfileCredentials(profile.id, { secret: command.secret, deviceToken: did });
-    await browser.storage.session.set({
-      [`plusAuth:${profile.id}`]: { password: command.secret, result: { sid } },
-    });
+    const verified = await verifyConnection(profile, command);
+    await persistConnection(profile.id, command.secret, verified);
   }
 
   const client = profile ? await clientFor(profile) : singleton;
@@ -221,18 +218,91 @@ async function run(command: ProfileCommand): Promise<DashboardTask[]> {
   return [];
 }
 
+async function verifyConnection(
+  profile: Profile,
+  login: ConnectionInput,
+): Promise<VerifiedConnection> {
+  if (!login.secret) throw new Error("Enter your credentials.");
+  if (profile.provider === "qbittorrent") {
+    await new QBittorrentClient(profile.url, login.secret, profile.username).list();
+    return {};
+  }
+
+  let auth: SynologyLoginResult | undefined;
+  const client = new SynologyClient(
+    async () => ({
+      baseUrl: profile.url,
+      username: profile.username,
+      password: login.secret,
+      otpCode: login.otp,
+      rememberDevice: login.rememberDevice,
+      session: SessionName.DownloadStation,
+    }),
+    async () => auth,
+    async (_key, result) => {
+      auth = result;
+    },
+  );
+  const { sid, did } = requireSynologySuccess(await client.Auth.Login());
+  requireSynologySuccess(await client.DownloadStation.Task.List({ limit: 1 }));
+  return { sid: auth && "sid" in auth ? auth.sid : sid, deviceToken: did };
+}
+
+async function persistConnection(id: string, secret: string, verified: VerifiedConnection) {
+  await browser.storage.session.set({
+    [`plusCredentials:${id}`]: { secret, deviceToken: verified.deviceToken },
+    [`plusAuth:${id}`]: verified.sid ? { password: secret, result: { sid: verified.sid } } : null,
+  });
+}
+
+async function setup(message: ProfileSetupRequest): Promise<ProfileSetupResponse> {
+  const draft = { ...message.draft, url: validateEndpoint(message.draft.url) };
+  if (message.action === "test") return { verified: await verifyConnection(draft, message.login) };
+  const preferences = await getPreferences();
+  const existing = preferences.profiles.find(
+    (profile) =>
+      profile.provider === draft.provider &&
+      profile.url === draft.url &&
+      profile.username === draft.username,
+  );
+  const profileId = existing?.id ?? draft.id;
+  if (existing) {
+    await schedule(profileId, () => persistConnection(profileId, message.secret, message.verified));
+  } else {
+    await persistConnection(profileId, message.secret, message.verified);
+    preferences.profiles = [...preferences.profiles, draft];
+    try {
+      await browser.storage.local.set({ plusPreferences: preferences });
+    } catch (error) {
+      await browser.storage.session.set({
+        [`plusCredentials:${profileId}`]: null,
+        [`plusAuth:${profileId}`]: null,
+      });
+      throw error;
+    }
+  }
+  return { preferences, profileId };
+}
+
+function connectionError(error: unknown) {
+  return {
+    error:
+      error instanceof Error && error.name === "Error"
+        ? error.message
+        : "Request failed. Check the connection.",
+  };
+}
+
 export function registerProfiles() {
   browser.runtime.onMessage.addListener((message, sender) => {
-    if (message?.channel !== "nas-plus") return undefined;
     if (!sender.url?.startsWith(browser.runtime.getURL(""))) return undefined;
+    if (message?.channel === "nas-plus-setup") {
+      return schedule("setup", () => setup(message.command)).catch(connectionError);
+    }
+    if (message?.channel !== "nas-plus") return undefined;
     return schedule(message.command.profile, () => run(message.command)).then(
       (tasks): ProfileResponse => ({ tasks }),
-      (error): ProfileResponse => ({
-        error:
-          error instanceof Error && error.name === "Error"
-            ? error.message
-            : "Request failed. Check the connection.",
-      }),
+      connectionError,
     );
   });
 }

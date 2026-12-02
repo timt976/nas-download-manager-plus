@@ -112,7 +112,8 @@ export function registerMessages() {
     if (Message.is(m)) {
       return handlers[m.type](m as any);
     } else {
-      if (m?.channel !== "nas-plus") console.error("received an unhandled message");
+      if (m?.channel !== "nas-plus" && m?.channel !== "nas-plus-setup")
+        console.error("received an unhandled message");
       return undefined;
     }
   });

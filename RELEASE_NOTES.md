@@ -1,3 +1,3 @@
-The dashboard now has one connection form for server details and sign-in. Enter the host, optional port, credentials and optional Synology 2FA code, then choose Save and connect. The Host field also accepts a full HTTPS address.
+The dashboard now tests credentials and access before enabling Save profile. Changes to the form require a fresh test. Synology sign-in can reuse the tested session when saving, so there is no second 2FA prompt.
 
-Dashboard credentials remain session-only. The original Synology settings retain their Remember Password option.
+HTTPS remains the default. Select HTTP when the Web UI is served over HTTP. HTTP sends credentials without encryption.

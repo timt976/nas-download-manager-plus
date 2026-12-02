@@ -2,7 +2,14 @@ import "./style.css";
 import { type FormEvent, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import type { DashboardTask, ProfileCommand, ProfileResponse } from "../background/profiles";
+import type {
+  DashboardTask,
+  ProfileCommand,
+  ProfileResponse,
+  ProfileSetupRequest,
+  ProfileSetupResponse,
+  VerifiedConnection,
+} from "../background/profiles";
 import {
   LEGACY_PROFILE,
   type Profile,
@@ -30,6 +37,15 @@ async function request(command: ProfileCommand): Promise<DashboardTask[]> {
   });
   if ("error" in response) throw new Error(response.error);
   return response.tasks;
+}
+
+async function requestSetup(command: ProfileSetupRequest) {
+  const result: ProfileSetupResponse = await browser.runtime.sendMessage({
+    channel: "nas-plus-setup",
+    command,
+  });
+  if ("error" in result) throw new Error(result.error);
+  return result;
 }
 
 function describe(error: unknown) {
@@ -265,6 +281,10 @@ function Dashboard() {
   const [legacyExists, setLegacyExists] = useState(false);
   const [provider, setProvider] = useState<Profile["provider"]>("synology");
   const [qbitPassword, setQbitPassword] = useState(false);
+  const [protocol, setProtocol] = useState<"http" | "https">("https");
+  const [tested, setTested] = useState<{ snapshot: string; result: VerifiedConnection }>();
+  const [connectionError, setConnectionError] = useState("");
+  const [pending, setPending] = useState<"test" | "save">();
   const needsUsername = provider === "synology" || qbitPassword;
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -295,56 +315,64 @@ function Dashboard() {
 
   async function addProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!preferences) return;
+    if (!preferences || pending) return;
     const form = event.currentTarget;
     const data = new FormData(form);
+    const action =
+      (event.nativeEvent as SubmitEvent).submitter?.id === "save-profile" ? "save" : "test";
+    const snapshot = JSON.stringify(Array.from(data.entries()));
     setSaving(true);
-    setError("");
+    setPending(action);
+    setConnectionError("");
     try {
       const profile: Profile = {
         id: crypto.randomUUID(),
         name: String(data.get("name")).trim(),
-        url: profileAddress(String(data.get("host")), String(data.get("port")).trim()),
+        url: profileAddress(String(data.get("host")), String(data.get("port")).trim(), protocol),
         provider,
         username: needsUsername ? String(data.get("username")).trim() : "",
       };
       if (!profile.name || (needsUsername && !profile.username))
         throw new Error("Enter a profile name and the required username.");
-      if (provider === "qbittorrent" && profile.username.includes(":")) {
+      if (provider === "qbittorrent" && profile.username.includes(":"))
         throw new Error("A qBittorrent username cannot contain a colon.");
-      }
-      const existing = preferences.profiles.find(
-        (server) =>
-          server.provider === provider &&
-          server.url === profile.url &&
-          server.username === profile.username,
-      );
-      const next = existing
-        ? preferences
-        : {
-            ...preferences,
-            profiles: [...preferences.profiles, profile],
-          };
-      if (!existing) await browser.storage.local.set({ plusPreferences: next });
+
       const secret = String(data.get("secret") ?? "");
-      const otp = String(data.get("otp") ?? "").trim() || undefined;
-      form.reset();
-      try {
-        await request({
-          profile: existing?.id ?? profile.id,
-          action: "connect",
-          secret,
-          otp,
-          rememberDevice: data.has("rememberDevice"),
+      if (action === "test") {
+        setTested(undefined);
+        const result = await requestSetup({
+          action,
+          draft: profile,
+          login: {
+            secret,
+            otp: String(data.get("otp") ?? "").trim() || undefined,
+            rememberDevice: data.has("rememberDevice"),
+          },
         });
-      } finally {
-        if (existing) setReconnected({ id: existing.id, version: crypto.randomUUID() });
-        setPreferences(next);
+        if ("verified" in result) setTested({ snapshot, result: result.verified });
+      } else {
+        if (!tested || snapshot !== tested.snapshot) {
+          setTested(undefined);
+          throw new Error("Test this connection before saving.");
+        }
+        const result = await requestSetup({
+          action,
+          draft: profile,
+          secret,
+          verified: tested.result,
+        });
+        if ("preferences" in result) {
+          setReconnected({ id: result.profileId, version: crypto.randomUUID() });
+          setPreferences(result.preferences);
+          setTested(undefined);
+          form.reset();
+        }
       }
     } catch (reason) {
-      setError(describe(reason));
+      setConnectionError(describe(reason));
     } finally {
       setSaving(false);
+      setPending(undefined);
     }
   }
 
@@ -410,77 +438,114 @@ function Dashboard() {
               className="connection-form"
               autoComplete="off"
               onSubmit={(event) => void addProfile(event)}
+              onChange={() => {
+                setTested(undefined);
+                setConnectionError("");
+              }}
             >
-              <label>
-                Provider
-                <select
-                  value={provider}
-                  onChange={(event) => setProvider(event.target.value as Profile["provider"])}
-                >
-                  <option value="synology">Synology Download Station</option>
-                  <option value="qbittorrent">qBittorrent</option>
-                </select>
-              </label>
-              <label>
-                Name
-                <input name="name" required maxLength={64} />
-              </label>
-              <div className="controls">
+              <fieldset className="connection-form" disabled={!!pending}>
                 <label>
-                  Protocol
-                  <input value="HTTPS" readOnly />
-                </label>
-                <label className="grow">
-                  Host
-                  <input name="host" required placeholder="nas.example.com" />
-                </label>
-                <label>
-                  Port
-                  <input name="port" inputMode="numeric" placeholder="443" />
-                </label>
-              </div>
-              {provider === "qbittorrent" && (
-                <label>
-                  Authentication
+                  Provider
                   <select
-                    value={qbitPassword ? "password" : "key"}
-                    onChange={(event) => setQbitPassword(event.target.value === "password")}
+                    name="provider"
+                    value={provider}
+                    onChange={(event) => setProvider(event.target.value as Profile["provider"])}
                   >
-                    <option value="key">API key</option>
-                    <option value="password">Username and password</option>
+                    <option value="synology">Synology Download Station</option>
+                    <option value="qbittorrent">qBittorrent</option>
                   </select>
                 </label>
-              )}
-              {needsUsername && (
                 <label>
-                  Username
-                  <input name="username" required />
+                  Name
+                  <input name="name" required maxLength={64} />
                 </label>
-              )}
-              <label>
-                {needsUsername ? "Password" : "API key"}
-                <input name="secret" type="password" autoComplete="off" required />
-              </label>
-              {provider === "synology" && (
-                <>
+                <div className="controls">
                   <label>
-                    2FA code
+                    Protocol
+                    <select
+                      name="protocol"
+                      value={protocol}
+                      onChange={(event) =>
+                        setProtocol(event.target.value === "http" ? "http" : "https")
+                      }
+                    >
+                      <option value="https">HTTPS</option>
+                      <option value="http">HTTP</option>
+                    </select>
+                  </label>
+                  <label className="grow">
+                    Host
+                    <input name="host" required placeholder="nas.example.com" />
+                  </label>
+                  <label>
+                    Port
                     <input
-                      name="otp"
+                      name="port"
                       inputMode="numeric"
-                      pattern="[0-9]{6}"
-                      autoComplete="one-time-code"
-                      placeholder="Only if required"
+                      placeholder={protocol === "http" ? "80" : "443"}
                     />
                   </label>
-                  <label className="check">
-                    <input type="checkbox" name="rememberDevice" defaultChecked />
-                    Trust this device for the browser session
+                </div>
+                {provider === "qbittorrent" && (
+                  <label>
+                    Authentication
+                    <select
+                      name="authentication"
+                      value={qbitPassword ? "password" : "key"}
+                      onChange={(event) => setQbitPassword(event.target.value === "password")}
+                    >
+                      <option value="key">API key</option>
+                      <option value="password">Username and password</option>
+                    </select>
                   </label>
-                </>
-              )}
-              <p className="connection-note">Credentials are kept until the browser closes.</p>
-              <button disabled={saving}>{saving ? "Connecting…" : "Save and connect"}</button>
+                )}
+                {needsUsername && (
+                  <label>
+                    Username
+                    <input name="username" required />
+                  </label>
+                )}
+                <label>
+                  {needsUsername ? "Password" : "API key"}
+                  <input name="secret" type="password" autoComplete="off" required />
+                </label>
+                {provider === "synology" && (
+                  <>
+                    <label>
+                      2FA code
+                      <input
+                        name="otp"
+                        inputMode="numeric"
+                        pattern="[0-9]{6}"
+                        autoComplete="one-time-code"
+                        placeholder="Only if required"
+                      />
+                    </label>
+                    <label className="check">
+                      <input type="checkbox" name="rememberDevice" defaultChecked />
+                      Trust this device for the browser session
+                    </label>
+                  </>
+                )}
+                <p className="connection-note">Credentials are kept until the browser closes.</p>
+                {protocol === "http" && (
+                  <p className="connection-note">HTTP sends credentials without encryption.</p>
+                )}
+                {connectionError && (
+                  <p role="alert" className="error">
+                    {connectionError}
+                  </p>
+                )}
+                {tested && <p role="status">Connection successful. You can save this profile.</p>}
+                <div className="controls">
+                  <button type="submit" disabled={saving}>
+                    {pending === "test" ? "Testing…" : "Test connection"}
+                  </button>
+                  <button id="save-profile" type="submit" disabled={saving || !tested}>
+                    {pending === "save" ? "Saving…" : "Save profile"}
+                  </button>
+                </div>
+              </fieldset>
             </form>
           </section>
           {legacyExists && <Server profile={legacy} />}

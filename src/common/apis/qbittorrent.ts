@@ -36,7 +36,10 @@ export class QBittorrentClient {
   }
 
   async list(): Promise<Torrent[]> {
-    return (await this.request("torrents/info")).json();
+    const torrents: unknown = await (await this.request("torrents/info")).json();
+    if (!Array.isArray(torrents))
+      throw new Error("The server did not return a qBittorrent torrent list.");
+    return torrents;
   }
 
   async add(url: string) {

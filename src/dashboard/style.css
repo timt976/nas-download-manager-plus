@@ -137,3 +137,10 @@ a {
 .connection-form button {
   justify-self: start;
 }
+
+fieldset.connection-form {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+}
