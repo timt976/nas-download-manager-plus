@@ -67,7 +67,7 @@ async function clientFor(profile: Profile) {
   const credentials = await getProfileCredentials(profile.id);
   if (!credentials?.secret) throw new Error("Enter credentials for this browser session.");
   if (profile.provider === "qbittorrent") {
-    return new QBittorrentClient(profile.url, credentials.secret);
+    return new QBittorrentClient(profile.url, credentials.secret, profile.username);
   }
 
   const existing = synologyClients.get(profile.id);

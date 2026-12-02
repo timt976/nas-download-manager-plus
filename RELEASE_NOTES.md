@@ -1,3 +1,3 @@
-This preview ships separate Chromium and Firefox ZIPs. Use the Chromium ZIP in Chrome or Edge to avoid the Manifest V3 warning about Firefox background scripts. Use the Firefox ZIP for a temporary add-on in desktop Firefox.
+qBittorrent profiles can now use a Web UI username and password with Web API 2.15.0 and later. API key profiles continue to work. Both methods require HTTPS and keep credentials for the browser session.
 
-The dashboard now identifies QuickConnect portal URLs and asks for a directly reachable HTTPS DSM address. QuickConnect ID and relay resolution remain outside this preview. Live DS918+ validation is pending.
+The release includes separate Chromium and Firefox packages. Live NAS testing remains pending.

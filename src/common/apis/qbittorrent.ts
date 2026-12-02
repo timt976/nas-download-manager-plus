@@ -8,14 +8,18 @@ interface Torrent {
 export class QBittorrentClient {
   constructor(
     private url: string,
-    private key: string,
+    private secret: string,
+    private username?: string,
   ) {}
 
   private async request(endpoint: string, body?: URLSearchParams) {
+    const authorization = this.username
+      ? `Basic ${btoa(Array.from(new TextEncoder().encode(`${this.username}:${this.secret}`), (byte) => String.fromCharCode(byte)).join(""))}`
+      : `Bearer ${this.secret}`;
     const response = await fetch(`${this.url}/api/v2/${endpoint}`, {
       method: body ? "POST" : "GET",
       body,
-      headers: { Authorization: `Bearer ${this.key}` },
+      headers: { Authorization: authorization },
       redirect: "error",
       credentials: "omit",
       cache: "no-store",
@@ -24,7 +28,7 @@ export class QBittorrentClient {
     if (!response.ok) {
       throw new Error(
         response.status === 401 || response.status === 403
-          ? "qBittorrent rejected the API key or request."
+          ? "qBittorrent rejected the credentials or request."
           : `qBittorrent Web API returned HTTP ${response.status}.`,
       );
     }
@@ -37,6 +41,11 @@ export class QBittorrentClient {
 
   async add(url: string) {
     const response = await this.request("torrents/add", new URLSearchParams({ urls: url }));
+    if (response.headers.get("content-type")?.startsWith("application/json")) {
+      const result = await response.json();
+      if (result.success_count > 0 || result.pending_count > 0) return;
+      throw new Error("qBittorrent rejected the download.");
+    }
     if ((await response.text()).trim() !== "Ok.")
       throw new Error("qBittorrent rejected the download.");
   }

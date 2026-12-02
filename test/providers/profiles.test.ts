@@ -79,6 +79,24 @@ test("uses the qBittorrent API, refuses redirects and keeps files on removal", a
   expect((remove?.body as URLSearchParams).get("deleteFiles")).toBe("false");
 });
 
+test("authenticates with the qBittorrent Web UI username and password", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json([]));
+  const client = new QBittorrentClient("https://nas.example/qbt", "mock:pássword", "tester");
+  expect(await client.list()).toEqual([]);
+  const [, request] = fetchMock.mock.calls[0];
+  expect(request).toMatchObject({
+    credentials: "omit",
+    redirect: "error",
+    headers: { Authorization: `Basic ${Buffer.from("tester:mock:pássword").toString("base64")}` },
+  });
+});
+
+test("accepts current qBittorrent JSON responses for queued adds", async () => {
+  const client = new QBittorrentClient("https://nas.example/qbt", "fake-key");
+  fetchMock.mockResolvedValueOnce(Response.json({ pending_count: 1 }, { status: 202 }));
+  await expect(client.add("magnet:?xt=urn:btih:test")).resolves.toBeUndefined();
+});
+
 test("submits TOTP in the login body and recovers an expired session with the device token", async () => {
   let auth: SynologyLoginResult | undefined;
   let otpCode: string | undefined = "123456";

@@ -10,7 +10,7 @@ Get the ZIP for your browser and its SHA-256 checksum from [GitHub Releases](htt
 
 1. Add a profile using an HTTPS address with a certificate trusted by the browser. Enter the complete address including any port or reverse-proxy path.
 2. For Synology, use a DSM account with Download Station access. When DSM requests MFA, submit the password and a current six-digit authenticator code. Selecting **Trust device for this browser session** allows the extension to use the resulting device token to recover from an expired session. If DSM rejects or revokes the token, reconnect with a fresh code.
-3. For qBittorrent 5.2 or later, generate a WebUI API key in **Preferences → WebUI → API Key**, then enter it in the profile. The key is used as a Bearer token without browser cookies. Keep the WebUI protections enabled.
+3. For qBittorrent 5.2 or later, choose **Username and password** for the Web UI account, or **API key** if you generated one in **Preferences → WebUI → API Key**. Username/password authentication requires Web API 2.15.0 or later. Both methods require an HTTPS profile address. Keep the WebUI protections enabled.
 4. Keep multiple profiles open in the same dashboard. Add links directly to a server, list tasks, pause, resume, or remove them. qBittorrent removal leaves files in place. Select separate routing targets for magnet/HTTP .torrent links and other download links. Routing applies to the existing right-click and enabled link capture flows. Original Synology advanced downloads that explicitly specify a destination, FTP credentials, or archive password use the original connection.
 5. Select System, Light, or Dark for the dashboard.
 

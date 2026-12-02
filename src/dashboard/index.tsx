@@ -40,7 +40,7 @@ function Server({
   profile,
   remove,
 }: {
-  profile: Pick<Profile, "id" | "name" | "provider">;
+  profile: Pick<Profile, "id" | "name" | "provider"> & { username?: string };
   remove?: () => Promise<void>;
 }) {
   const [tasks, setTasks] = useState<DashboardTask[]>([]);
@@ -143,7 +143,7 @@ function Server({
           <summary>Session credentials</summary>
           <form onSubmit={connect} className="controls" autoComplete="off">
             <label>
-              {profile.provider === "synology" ? "Password" : "API key"}
+              {profile.provider === "synology" || profile.username ? "Password" : "API key"}
               <input type="password" name="secret" required autoComplete="off" />
             </label>
             {profile.provider === "synology" && (
@@ -264,6 +264,8 @@ function Dashboard() {
   const [preferences, setPreferences] = useState<ProfilePreferences>();
   const [legacyExists, setLegacyExists] = useState(false);
   const [provider, setProvider] = useState<Profile["provider"]>("synology");
+  const [qbitPassword, setQbitPassword] = useState(false);
+  const needsUsername = provider === "synology" || qbitPassword;
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -301,10 +303,13 @@ function Dashboard() {
         name: String(data.get("name")).trim(),
         url: validateEndpoint(String(data.get("url"))),
         provider,
-        username: provider === "synology" ? String(data.get("username")).trim() : "",
+        username: needsUsername ? String(data.get("username")).trim() : "",
       };
-      if (!profile.name || (provider === "synology" && !profile.username))
+      if (!profile.name || (needsUsername && !profile.username))
         throw new Error("Enter a profile name and the required username.");
+      if (provider === "qbittorrent" && profile.username.includes(":")) {
+        throw new Error("A qBittorrent username cannot contain a colon.");
+      }
       if (
         preferences.profiles.some(
           (server) =>
@@ -398,7 +403,19 @@ function Dashboard() {
                 HTTPS server address
                 <input name="url" type="url" required placeholder="https://nas.example.com:5001" />
               </label>
-              {provider === "synology" && (
+              {provider === "qbittorrent" && (
+                <label>
+                  Authentication
+                  <select
+                    value={qbitPassword ? "password" : "key"}
+                    onChange={(event) => setQbitPassword(event.target.value === "password")}
+                  >
+                    <option value="key">API key</option>
+                    <option value="password">Username and password</option>
+                  </select>
+                </label>
+              )}
+              {needsUsername && (
                 <label>
                   Username
                   <input name="username" required />
