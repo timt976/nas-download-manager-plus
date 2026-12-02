@@ -18,6 +18,40 @@ export interface ProfileCredentials {
   deviceToken?: string;
 }
 
+export interface DashboardTask {
+  id: string;
+  title: string;
+  status: string;
+  progress: number;
+}
+
+export interface ConnectionInput {
+  secret: string;
+  otp?: string;
+  rememberDevice?: boolean;
+}
+
+export interface VerifiedConnection {
+  sid?: string;
+  deviceToken?: string;
+}
+
+export type ProfileCommand =
+  | { profile: string; action: "list" }
+  | { profile: string; action: "forget" }
+  | ({ profile: string; action: "connect" } & ConnectionInput)
+  | { profile: string; action: "add"; url: string }
+  | { profile: string; action: "stop" | "start" | "delete"; task: string };
+
+export type ProfileResponse = { tasks: DashboardTask[] } | { error: string };
+export type ProfileSetupRequest =
+  | { action: "test"; draft: Profile; login: ConnectionInput }
+  | { action: "save"; draft: Profile; secret: string; verified: VerifiedConnection };
+export type ProfileSetupResponse =
+  | { verified: VerifiedConnection }
+  | { preferences: ProfilePreferences; profileId: string }
+  | { error: string };
+
 export const LEGACY_PROFILE = "legacy";
 
 export async function getPreferences(): Promise<ProfilePreferences> {

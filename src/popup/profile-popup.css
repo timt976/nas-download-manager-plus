@@ -1,0 +1,99 @@
+.profile-popup {
+  display: flex;
+  flex-direction: column;
+  max-height: 500px;
+}
+
+.profile-popup-selector {
+  display: flex;
+  align-items: end;
+  gap: 0.6rem;
+  padding: 0.7rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.profile-popup-selector label,
+.profile-popup .grow {
+  min-width: 0;
+  flex: 1;
+}
+
+.profile-popup label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.profile-popup :is(select, input) {
+  width: 100%;
+}
+
+.profile-popup-body {
+  min-height: 0;
+  overflow: auto;
+}
+
+.profile-popup .popup {
+  max-height: min(435px, calc(100vh - 65px));
+}
+
+.profile-popup .panel,
+.profile-popup-loading {
+  padding: 0.7rem;
+}
+
+.profile-popup .panel header,
+.profile-popup .panel .controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.profile-popup .panel h2 {
+  margin: 0 0 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-popup .panel form,
+.profile-popup .panel summary {
+  margin-block: 0.5rem;
+}
+
+.profile-popup .panel .check {
+  display: flex;
+  align-items: center;
+}
+
+.profile-popup .panel .check input {
+  width: auto;
+}
+
+.profile-popup .panel .tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-popup .panel li {
+  padding: 0.65rem 0;
+  overflow-wrap: anywhere;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.profile-popup .panel li .controls {
+  justify-content: start;
+  margin-top: 0.3rem;
+}
+
+.profile-popup .panel .error {
+  color: var(--color-error);
+}
+
+.profile-popup .panel header {
+  white-space: normal;
+}
+
+.profile-popup .panel header > div {
+  min-width: 0;
+}

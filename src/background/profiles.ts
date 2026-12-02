@@ -7,8 +7,15 @@ import {
   type SynologyLoginResult,
 } from "../common/apis/synology";
 import {
+  type ConnectionInput,
+  type DashboardTask,
   LEGACY_PROFILE,
   type Profile,
+  type ProfileCommand,
+  type ProfileResponse,
+  type ProfileSetupRequest,
+  type ProfileSetupResponse,
+  type VerifiedConnection,
   getPreferences,
   getProfileCredentials,
   isTorrentUrl,
@@ -16,40 +23,6 @@ import {
 } from "../common/profiles";
 
 import { singleton } from "./clientSingleton";
-
-export interface DashboardTask {
-  id: string;
-  title: string;
-  status: string;
-  progress: number;
-}
-
-export interface ConnectionInput {
-  secret: string;
-  otp?: string;
-  rememberDevice?: boolean;
-}
-
-export interface VerifiedConnection {
-  sid?: string;
-  deviceToken?: string;
-}
-
-export type ProfileCommand =
-  | { profile: string; action: "list" }
-  | { profile: string; action: "forget" }
-  | ({ profile: string; action: "connect" } & ConnectionInput)
-  | { profile: string; action: "add"; url: string }
-  | { profile: string; action: "stop" | "start" | "delete"; task: string };
-
-export type ProfileResponse = { tasks: DashboardTask[] } | { error: string };
-export type ProfileSetupRequest =
-  | { action: "test"; draft: Profile; login: ConnectionInput }
-  | { action: "save"; draft: Profile; secret: string; verified: VerifiedConnection };
-export type ProfileSetupResponse =
-  | { verified: VerifiedConnection }
-  | { preferences: Awaited<ReturnType<typeof getPreferences>>; profileId: string }
-  | { error: string };
 
 const synologyClients = new Map<string, SynologyClient>();
 const pendingRequests = new Map<string, Promise<unknown>>();

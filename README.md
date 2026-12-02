@@ -1,6 +1,6 @@
 # NAS Download Manager Plus
 
-A browser extension for Synology Download Station and qBittorrent. Open the toolbar popup and choose its settings button to open the dashboard. The dashboard links to the original Synology settings. The toolbar popup also retains the original Download Station controls.
+A browser extension for Synology Download Station and qBittorrent. Open the toolbar popup and choose its settings button to open the dashboard. The dashboard links to the original Synology settings. The toolbar popup has a server selector for saved profiles and the original Synology connection. It opens the first saved profile until you choose a server.
 
 ## Install
 

@@ -1,6 +1,6 @@
 {
   "name": "nas-download-manager-plus",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "A browser extension for Synology Download Station and qBittorrent.",
   "scripts": {
     "test": "jest",
