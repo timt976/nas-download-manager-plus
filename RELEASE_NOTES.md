@@ -1,3 +1,3 @@
-qBittorrent profiles can now use a Web UI username and password with Web API 2.15.0 and later. API key profiles continue to work. Both methods require HTTPS and keep credentials for the browser session.
+The dashboard now has one connection form for server details and sign-in. Enter the host, optional port, credentials and optional Synology 2FA code, then choose Save and connect. The Host field also accepts a full HTTPS address.
 
-The release includes separate Chromium and Firefox packages. Live NAS testing remains pending.
+Dashboard credentials remain session-only. The original Synology settings retain their Remember Password option.

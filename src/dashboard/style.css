@@ -121,3 +121,19 @@ progress {
 a {
   color: light-dark(#0756a4, #9bccff);
 }
+
+.connection-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+.connection-form .controls label:first-child input,
+.connection-form .controls label:last-child input {
+  width: 6rem;
+}
+.connection-form .connection-note {
+  margin: 0;
+}
+.connection-form button {
+  justify-self: start;
+}

@@ -4,7 +4,12 @@ import {
   SynologyClient,
   type SynologyLoginResult,
 } from "../../src/common/apis/synology";
-import { type ProfilePreferences, routeLink, validateEndpoint } from "../../src/common/profiles";
+import {
+  type ProfilePreferences,
+  profileAddress,
+  routeLink,
+  validateEndpoint,
+} from "../../src/common/profiles";
 
 const fetchMock = jest.spyOn(globalThis, "fetch");
 
@@ -36,6 +41,14 @@ test("rejects insecure or credential-bearing endpoints", () => {
   expect(() => validateEndpoint("http://nas.example")).toThrow();
   expect(() => validateEndpoint("https://name:password@nas.example")).toThrow();
   expect(() => validateEndpoint("https://nas.example/?token=test")).toThrow();
+});
+
+test("builds a direct HTTPS address from the connection form", () => {
+  expect(profileAddress("nas.example", "5001")).toBe("https://nas.example:5001");
+  expect(profileAddress("https://nas.example/qbt/", "")).toBe("https://nas.example/qbt");
+  expect(profileAddress("[::1]", "8095")).toBe("https://[::1]:8095");
+  expect(() => profileAddress("nas.example", "65536")).toThrow("port");
+  expect(() => profileAddress("http://nas.example", "")).toThrow("HTTPS");
 });
 
 test("identifies QuickConnect portal links over HTTP and HTTPS", () => {

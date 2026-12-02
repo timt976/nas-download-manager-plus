@@ -8,7 +8,7 @@ import {
   type Profile,
   type ProfilePreferences,
   getPreferences,
-  validateEndpoint,
+  profileAddress,
 } from "../common/profiles";
 import { PersistentState } from "../common/state";
 
@@ -268,6 +268,7 @@ function Dashboard() {
   const needsUsername = provider === "synology" || qbitPassword;
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [reconnected, setReconnected] = useState<{ id: string; version: string }>();
 
   useEffect(() => {
     void getPreferences().then(setPreferences, (reason) => setError(describe(reason)));
@@ -297,11 +298,13 @@ function Dashboard() {
     if (!preferences) return;
     const form = event.currentTarget;
     const data = new FormData(form);
+    setSaving(true);
+    setError("");
     try {
       const profile: Profile = {
         id: crypto.randomUUID(),
         name: String(data.get("name")).trim(),
-        url: validateEndpoint(String(data.get("url"))),
+        url: profileAddress(String(data.get("host")), String(data.get("port")).trim()),
         provider,
         username: needsUsername ? String(data.get("username")).trim() : "",
       };
@@ -310,19 +313,38 @@ function Dashboard() {
       if (provider === "qbittorrent" && profile.username.includes(":")) {
         throw new Error("A qBittorrent username cannot contain a colon.");
       }
-      if (
-        preferences.profiles.some(
-          (server) =>
-            server.provider === provider &&
-            server.url === profile.url &&
-            server.username === profile.username,
-        )
-      )
-        throw new Error("This server and account already have a profile.");
-      if (await save({ ...preferences, profiles: [...preferences.profiles, profile] }))
-        form.reset();
+      const existing = preferences.profiles.find(
+        (server) =>
+          server.provider === provider &&
+          server.url === profile.url &&
+          server.username === profile.username,
+      );
+      const next = existing
+        ? preferences
+        : {
+            ...preferences,
+            profiles: [...preferences.profiles, profile],
+          };
+      if (!existing) await browser.storage.local.set({ plusPreferences: next });
+      const secret = String(data.get("secret") ?? "");
+      const otp = String(data.get("otp") ?? "").trim() || undefined;
+      form.reset();
+      try {
+        await request({
+          profile: existing?.id ?? profile.id,
+          action: "connect",
+          secret,
+          otp,
+          rememberDevice: data.has("rememberDevice"),
+        });
+      } finally {
+        if (existing) setReconnected({ id: existing.id, version: crypto.randomUUID() });
+        setPreferences(next);
+      }
     } catch (reason) {
       setError(describe(reason));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -384,7 +406,11 @@ function Dashboard() {
           </section>
           <section className="panel">
             <h2>Add server</h2>
-            <form className="controls" onSubmit={(event) => void addProfile(event)}>
+            <form
+              className="connection-form"
+              autoComplete="off"
+              onSubmit={(event) => void addProfile(event)}
+            >
               <label>
                 Provider
                 <select
@@ -399,10 +425,20 @@ function Dashboard() {
                 Name
                 <input name="name" required maxLength={64} />
               </label>
-              <label className="grow">
-                HTTPS server address
-                <input name="url" type="url" required placeholder="https://nas.example.com:5001" />
-              </label>
+              <div className="controls">
+                <label>
+                  Protocol
+                  <input value="HTTPS" readOnly />
+                </label>
+                <label className="grow">
+                  Host
+                  <input name="host" required placeholder="nas.example.com" />
+                </label>
+                <label>
+                  Port
+                  <input name="port" inputMode="numeric" placeholder="443" />
+                </label>
+              </div>
               {provider === "qbittorrent" && (
                 <label>
                   Authentication
@@ -421,13 +457,36 @@ function Dashboard() {
                   <input name="username" required />
                 </label>
               )}
-              <button disabled={saving}>Add profile</button>
+              <label>
+                {needsUsername ? "Password" : "API key"}
+                <input name="secret" type="password" autoComplete="off" required />
+              </label>
+              {provider === "synology" && (
+                <>
+                  <label>
+                    2FA code
+                    <input
+                      name="otp"
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      autoComplete="one-time-code"
+                      placeholder="Only if required"
+                    />
+                  </label>
+                  <label className="check">
+                    <input type="checkbox" name="rememberDevice" defaultChecked />
+                    Trust this device for the browser session
+                  </label>
+                </>
+              )}
+              <p className="connection-note">Credentials are kept until the browser closes.</p>
+              <button disabled={saving}>{saving ? "Connecting…" : "Save and connect"}</button>
             </form>
           </section>
           {legacyExists && <Server profile={legacy} />}
           {preferences.profiles.map((profile) => (
             <Server
-              key={profile.id}
+              key={reconnected?.id === profile.id ? reconnected.version : profile.id}
               profile={profile}
               remove={async () => {
                 if (

@@ -55,6 +55,18 @@ export function validateEndpoint(input: string): string {
   return url.href.replace(/\/+$/, "");
 }
 
+export function profileAddress(host: string, port: string): string {
+  const value = host.trim();
+  const endpoint = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`);
+  if (port) {
+    if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+      throw new Error("Enter a port from 1 to 65535.");
+    }
+    endpoint.port = port;
+  }
+  return validateEndpoint(endpoint.href);
+}
+
 export function isTorrentUrl(input: string): boolean {
   const url = URL.parse(input);
   return (
